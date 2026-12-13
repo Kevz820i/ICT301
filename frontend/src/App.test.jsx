@@ -1,0 +1,296 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "./App.jsx";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState({}, "", "/");
+});
+
+describe("sign-in flow", () => {
+  it("submits credentials and returns to the requested local page", async () => {
+    const user = userEvent.setup();
+    const onAuthenticated = vi.fn();
+    window.history.replaceState({}, "", "/?next=%2Ftraining%3Ftab%3Dsaved");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "authenticated", return_to: "/training?tab=saved" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App onAuthenticated={onAuthenticated} />);
+
+    expect(screen.getByText("LOCAL DEV CONNECTION")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+
+    await waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith("/training?tab=saved"));
+    expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/auth/login");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).return_to).toBe("/training?tab=saved");
+  });
+
+  it("moves to second factor and submits a selected backup-code method", async () => {
+    const user = userEvent.setup();
+    const onAuthenticated = vi.fn();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "requires_totp" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App onAuthenticated={onAuthenticated} />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Verify it’s you" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Backup code" }));
+    await user.type(screen.getByLabelText("Backup code"), "ABCD-EFGH");
+    await user.click(screen.getByRole("button", { name: /verify and sign in/i }));
+
+    await waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith("/dashboard"));
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ code: "ABCD-EFGH", method: "backup" });
+  });
+
+  it("normalizes spaces from a pasted authenticator code", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "requires_totp" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App onAuthenticated={vi.fn()} />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await user.type(await screen.findByLabelText("6-digit code"), "123 456");
+    await user.click(screen.getByRole("button", { name: /verify and sign in/i }));
+
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ code: "123456", method: "authenticator" });
+  });
+
+  it("shows server errors without losing the sign-in form", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ detail: "Email or password is incorrect" }),
+    }));
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "wrong-password");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Email or password is incorrect");
+    expect(screen.getByLabelText("Email address")).toBeInTheDocument();
+  });
+
+  it("links to registration and submits email/password before returning to sign-in", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 7, email: "person@example.com", role: "user", is_active: true }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/register");
+    window.history.replaceState({}, "", "/register");
+    cleanup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
+    await user.type(screen.getByLabelText("Verify password"), "Correct horse battery1!");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/auth/register",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ email: "person@example.com", password: "Correct horse battery1!" }),
+      }),
+    ));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Account created. Sign in to continue.");
+    expect(await screen.findByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/register");
+  });
+
+  it("shows registration API errors", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/register");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ detail: "An account with this email already exists" }),
+    }));
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
+    await user.type(screen.getByLabelText("Verify password"), "Correct horse battery1!");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("An account with this email already exists");
+  });
+
+  it("renders FastAPI field-validation errors clearly", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/register");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ detail: [{ msg: "Value error, Password must be at most 72 UTF-8 bytes" }] }),
+    }));
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
+    await user.type(screen.getByLabelText("Verify password"), "Correct horse battery1!");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Password must be at most 72 UTF-8 bytes");
+  });
+
+  it("updates all five password requirement indicators as the password is typed", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/register");
+    render(<App />);
+
+    const password = screen.getByLabelText("Password");
+    const requirements = within(screen.getByRole("list", { name: "Password requirements" }));
+    expect(requirements.getAllByRole("listitem")).toHaveLength(5);
+    await user.type(password, "Abcdefg1!");
+    expect(requirements.getAllByRole("listitem").every((item) => item.classList.contains("rule-met"))).toBe(true);
+  });
+
+  it("blocks registration when verify password does not match", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn();
+    window.history.replaceState({}, "", "/register");
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
+    await user.type(screen.getByLabelText("Verify password"), "Correct horse battery2!");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Passwords do not match.");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("opens the dashboard after sign-in, navigates to security settings, and signs out", async () => {
+    const user = userEvent.setup();
+    document.cookie = "ict301_csrf=test-csrf;path=/";
+    const authState = { id: 1, email: "person@example.com", role: "user", is_active: true, totp_enabled: false, backup_codes_remaining: 0 };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => authState })
+      .mockResolvedValueOnce({ ok: true, json: async () => authState })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "signed_out" }) })
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /security settings/i }));
+    expect(await screen.findByRole("heading", { name: "Security settings" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls[3][0]).toBe("http://localhost:8000/auth/logout");
+    expect(fetchMock.mock.calls[3][1].headers["X-CSRF-Token"]).toBe("test-csrf");
+    expect(window.location.pathname).toBe("/");
+
+    window.history.pushState({}, "", "/dashboard");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(await screen.findByText("Sign in to continue.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Dashboard" })).not.toBeInTheDocument();
+  });
+
+  it("redirects expired protected routes to sign-in with an expiry message", async () => {
+    window.history.replaceState({}, "", "/dashboard");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({ detail: { code: "session_expired", reason: "inactivity" } }),
+    }));
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Your session ended after inactivity");
+    expect(window.location.search).toContain("next=%2Fdashboard");
+  });
+
+  it("enrolls an authenticator from security settings and reveals backup codes once", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/settings/security");
+    document.cookie = "ict301_csrf=security-csrf;path=/";
+    const userWithoutTotp = { id: 1, email: "person@example.com", role: "user", is_active: true, totp_enabled: false, backup_codes_remaining: 0 };
+    const userWithTotp = { ...userWithoutTotp, totp_enabled: true, backup_codes_remaining: 10 };
+    const codes = Array.from({ length: 10 }, (_, index) => `CODE${index}-SAFE${index}`);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => userWithoutTotp })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ secret: "JBSWY3DPEHPK3PXP", qr_code_data_url: "data:image/png;base64,abc" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "enabled", backup_codes: codes }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => userWithTotp })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ backup_codes: codes.map((code) => `${code}-NEW`) }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => userWithTotp });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: "Set up authenticator" }));
+    expect(await screen.findByRole("img", { name: "Authenticator setup QR code" })).toHaveAttribute("src", "data:image/png;base64,abc");
+    expect(screen.getByText("JBSWY3DPEHPK3PXP")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Authenticator code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm and enable" }));
+    expect(await screen.findByRole("heading", { name: "Your backup codes" })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
+    expect(fetchMock.mock.calls[2][1].headers["X-CSRF-Token"]).toBe("security-csrf");
+
+    await user.click(screen.getByRole("button", { name: "Hide codes" }));
+    await user.click(screen.getByRole("button", { name: "Generate new backup codes" }));
+    await user.click(screen.getByRole("button", { name: "Replace codes" }));
+    expect(await screen.findByText("CODE0-SAFE0-NEW")).toBeInTheDocument();
+  });
+
+  it("hides two-step disable controls for administrators", async () => {
+    window.history.replaceState({}, "", "/settings/security");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 2, email: "admin@example.com", role: "admin", is_active: true, totp_enabled: true, backup_codes_remaining: 10 }),
+    }));
+    render(<App />);
+
+    expect(await screen.findByText("Administrator accounts must keep two-step verification enabled.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn off two-step verification" })).not.toBeInTheDocument();
+  });
+
+  it("requires password and a current code before a user can disable two-step verification", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/settings/security");
+    document.cookie = "ict301_csrf=disable-csrf;path=/";
+    const enrolled = { id: 1, email: "person@example.com", role: "user", is_active: true, totp_enabled: true, backup_codes_remaining: 2 };
+    const disabled = { ...enrolled, totp_enabled: false, backup_codes_remaining: 0 };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => enrolled })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "disabled" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => disabled });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    expect(await screen.findByText("Two or fewer backup codes remain. Generate a new set.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Turn off two-step verification" }));
+    await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
+    await user.type(screen.getByLabelText("Current authenticator code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm and turn off" }));
+
+    expect(fetchMock.mock.calls[1][0]).toBe("http://localhost:8000/auth/totp/disable");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ password: "Correct horse battery1!", code: "123456" });
+    expect(fetchMock.mock.calls[1][1].headers["X-CSRF-Token"]).toBe("disable-csrf");
+    expect(await screen.findByText("Two-step verification is off.")).toBeInTheDocument();
+  });
+});
