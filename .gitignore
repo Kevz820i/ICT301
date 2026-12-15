@@ -16,3 +16,15 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+
+# Python
+__pycache__/
+.venv/
+
+# Node and build output
+node_modules/
+dist/
+
+# Test output
+playwright-report/
+test-results/

@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: ICT301 User Registration API
+  version: 0.1.0
+  description: Contract for PRD-001. Registration only; sign-in and sessions are defined in PRD-002.
+servers:
+  - url: /api
+paths:
+  /auth/register:
+    post:
+      operationId: registerUser
+      summary: Register a new visitor account
+      description: >
+        Creates an ACTIVE USER account. Role and status are set by the server; any
+        client-supplied value is ignored. Returns no session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+      responses:
+        '201':
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '409':
+          description: Email already registered (FR-004). Shows the duplicate-email field message only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation failed for one or more fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '500':
+          description: Internal failure. Generic message only; operators are alerted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    RegistrationRequest:
+      type: object
+      required: [full_name, email, password]
+      additionalProperties: false
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          maxLength: 255
+          format: email
+        password:
+          type: string
+          description: 12 to 72 UTF-8 bytes. Not trimmed.
+          x-min-bytes: 12
+          x-max-bytes: 72
+    RegistrationResponse:
+      type: object
+      required: [user_id, full_name, email, role, status, created_at]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          description: Normalized (trimmed, lowercased).
+        role:
+          type: string
+          enum: [USER]
+        status:
+          type: string
+          enum: [ACTIVE]
+        created_at:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: email_already_registered
+        message:
+          type: string
+          example: This email is already registered
+        field:
+          type: string
+          nullable: true
+          example: email
+    ValidationErrorResponse:
+      type: object
+      required: [error, errors]
+      properties:
+        error:
+          type: string
+          example: validation_failed
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+                enum: [full_name, email, password]
+              message:
+                type: string
