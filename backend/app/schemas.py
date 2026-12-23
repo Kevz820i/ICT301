@@ -130,3 +130,28 @@ class ProfileResponse(BaseModel):
 =======
     detail: str
 >>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
+
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=12)
+    new_password: str = Field(min_length=12, max_length=72)
+    confirm_password: str = Field(min_length=12, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_reset_password(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        if value.strip().lower() in COMMON_PASSWORDS:
+            raise ValueError("Password is too commonly used")
+        return value
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("Password confirmation does not match")
+        return self

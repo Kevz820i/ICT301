@@ -293,4 +293,42 @@ describe("sign-in flow", () => {
     expect(fetchMock.mock.calls[1][1].headers["X-CSRF-Token"]).toBe("disable-csrf");
     expect(await screen.findByText("Two-step verification is off.")).toBeInTheDocument();
   });
+
+  it("submits an authenticator-based password reset and returns to sign-in", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/reset-password");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "Password reset. Sign in with your new password." }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Authenticator code"), "123456");
+    await user.type(screen.getByLabelText("New password"), "UniqueResetPassword123!");
+    await user.type(screen.getByLabelText("Confirm new password"), "UniqueResetPassword123!");
+    await user.click(screen.getByRole("button", { name: /reset password/i }));
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Password reset successful");
+    expect(fetchMock.mock.calls[0][1].body).toContain('UniqueResetPassword123!');
+  });
+
+  it("blocks reset submission when the confirmation password differs", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/reset-password");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Authenticator code"), "123456");
+    await user.type(screen.getByLabelText("New password"), "UniqueResetPassword123!");
+    await user.type(screen.getByLabelText("Confirm new password"), "DifferentPassword123!");
+    await user.click(screen.getByRole("button", { name: /reset password/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Passwords do not match");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

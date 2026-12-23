@@ -26,6 +26,7 @@ from app.schemas import (
     ProfileResponse,
     ProfileUpdateRequest,
     RegistrationRequest,
+    ResetPasswordRequest,
     TotpCodeRequest,
     UserResponse,
 )
@@ -51,7 +52,11 @@ def create_app() -> FastAPI:
     application = FastAPI(title="ICT301 Authentication API")
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.frontend_origin],
+        allow_origins=[
+            settings.frontend_origin,
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ],
         allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
@@ -413,8 +418,44 @@ def create_app() -> FastAPI:
         db.commit()
         return {"status": "Password changed. Other sessions were signed out."}
 
-=======
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
+    @application.post("/auth/reset-password")
+    def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)) -> dict[str, str]:
+        email = str(payload.email).strip().lower()
+        user = db.scalar(select(User).where(User.email == email))
+
+        if user is None or not user.is_active or not user.totp_enabled or not user.totp_secret_encrypted:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password reset is unavailable for this account")
+
+        try:
+            secret = decrypt_totp_secret(user.totp_secret_encrypted)
+        except (RuntimeError, ValueError):
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Password reset is temporarily unavailable") from None
+
+        accepted_step = matching_totp_step(
+            secret,
+            payload.code,
+            now=datetime.now(timezone.utc).timestamp(),
+            last_used_step=user.last_totp_step,
+        )
+        if accepted_step is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authenticator code is incorrect")
+
+        if payload.new_password.strip().lower() == email:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New password must not match your email address")
+        if verify_password(payload.new_password, user.password_hash):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New password must differ from the current password")
+
+        user.password_hash = hash_password(payload.new_password)
+        user.last_totp_step = accepted_step
+        now = datetime.now(timezone.utc)
+        db.execute(
+            update(AuthSession)
+            .where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        db.commit()
+        return {"status": "Password reset. Sign in with your new password."}
+
     return application
 
 

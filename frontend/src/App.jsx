@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import DashboardPage from "./DashboardPage.jsx";
 import RegisterPage from "./RegisterPage.jsx";
 import SecuritySettingsPage from "./SecuritySettingsPage.jsx";
+import ResetPasswordPage from "./ResetPasswordPage.jsx";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:8000`;
 const secureConnection = window.location.protocol === "https:";
 
 function pageForPath(pathname) {
   if (pathname === "/register") return "register";
   if (pathname === "/dashboard") return "dashboard";
   if (pathname === "/settings/security") return "security";
+  if (pathname === "/reset-password") return "reset";
   return "signin";
 }
 
@@ -33,6 +35,7 @@ export default function App({ onAuthenticated }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [registered, setRegistered] = useState(new URLSearchParams(window.location.search).get("registered") === "1");
+  const [resetComplete, setResetComplete] = useState(new URLSearchParams(window.location.search).get("reset") === "1");
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(() => ["dashboard", "security"].includes(pageForPath(window.location.pathname)));
   const [sessionNotice, setSessionNotice] = useState("");
@@ -44,6 +47,7 @@ export default function App({ onAuthenticated }) {
     window.history[replace ? "replaceState" : "pushState"]({}, "", destination);
     setPage(pageForPath(url.pathname));
     setRegistered(url.searchParams.get("registered") === "1");
+    setResetComplete(url.searchParams.get("reset") === "1");
     setWorkspaceError("");
     if (url.pathname === "/" || url.pathname === "/register") setCurrentUser(null);
   }
@@ -52,6 +56,7 @@ export default function App({ onAuthenticated }) {
     const handlePopState = () => {
       setPage(pageForPath(window.location.pathname));
       setRegistered(new URLSearchParams(window.location.search).get("registered") === "1");
+      setResetComplete(new URLSearchParams(window.location.search).get("reset") === "1");
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -110,6 +115,12 @@ export default function App({ onAuthenticated }) {
   if (page === "register") {
     return (
       <RegisterPage onRegistered={() => navigate("/?registered=1")} />
+    );
+  }
+
+  if (page === "reset") {
+    return (
+      <ResetPasswordPage onReset={() => navigate("/?reset=1")} />
     );
   }
 
@@ -259,6 +270,9 @@ export default function App({ onAuthenticated }) {
           {stage === "password" && registered && (
             <p className="form-success" role="status">Account created. Sign in to continue.</p>
           )}
+          {stage === "password" && resetComplete && (
+            <p className="form-success" role="status">Password reset successful. You can now sign in.</p>
+          )}
 
           <form onSubmit={submit}>
             {stage === "password" ? (
@@ -337,7 +351,10 @@ export default function App({ onAuthenticated }) {
             </button>
           )}
           {stage === "password" && (
-            <p className="auth-switch">New here? <a href="/register">Create an account</a></p>
+            <div className="auth-links">
+              <p className="auth-switch"><a href="/reset-password">Forgot password?</a></p>
+              <p className="auth-switch">New here? <a href="/register">Create an account</a></p>
+            </div>
           )}
         </div>
 

@@ -96,7 +96,12 @@ def require_csrf(
     auth_session: AuthSession = Depends(get_current_session),
 ) -> None:
     origin = request.headers.get("Origin")
-    if origin and not secrets.compare_digest(origin.rstrip("/"), settings.frontend_origin.rstrip("/")):
+    allowed_origins = {
+        settings.frontend_origin.rstrip("/"),
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    }
+    if origin and origin.rstrip("/") not in allowed_origins:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF token is missing or invalid")
     cookie_token = request.cookies.get(settings.csrf_cookie_name, "")
     header_token = request.headers.get("X-CSRF-Token", "")
