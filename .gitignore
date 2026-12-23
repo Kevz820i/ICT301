@@ -1,3 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
+dist/
+backend/*.db
+
 # Operating system files
 .DS_Store
 Thumbs.db
