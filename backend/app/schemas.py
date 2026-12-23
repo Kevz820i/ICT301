@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 from datetime import datetime
 from typing import Literal
 import re
@@ -15,6 +16,12 @@ COMMON_PASSWORDS = {
     "welcome",
     "admin123",
 }
+=======
+from typing import Literal
+import re
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
 
 
 class RegistrationRequest(BaseModel):
@@ -75,6 +82,7 @@ class AuthStateResponse(UserResponse):
 
 
 class ErrorResponse(BaseModel):
+<<<<<<< HEAD
     detail: str
 
 
@@ -119,3 +127,6 @@ class ProfileResponse(BaseModel):
     is_active: bool
     created_at: datetime
     last_sign_in_at: datetime | None
+=======
+    detail: str
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5

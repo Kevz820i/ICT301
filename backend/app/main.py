@@ -4,7 +4,11 @@ from uuid import uuid4
 import pyotp
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+<<<<<<< HEAD
 from sqlalchemy import delete, func, select, update
+=======
+from sqlalchemy import delete, func, select
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,6 +16,7 @@ from app.config import settings
 from app.auth import get_current_session, get_current_user, issue_session, require_csrf, set_session_cookies
 from app.database import get_db
 from app.models import AuthSession, BackupCode, PendingAuthChallenge, User
+<<<<<<< HEAD
 from app.schemas import (
     AuthStateResponse,
     COMMON_PASSWORDS,
@@ -24,6 +29,9 @@ from app.schemas import (
     TotpCodeRequest,
     UserResponse,
 )
+=======
+from app.schemas import AuthStateResponse, DisableTotpRequest, LoginRequest, RegistrationRequest, TotpCodeRequest, UserResponse
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
 from app.security import (
     decrypt_totp_secret,
     backup_code_digest,
@@ -140,8 +148,11 @@ def create_app() -> FastAPI:
 
         session_token, csrf_token = issue_session(db, user.id)
         set_session_cookies(response, session_token, csrf_token)
+<<<<<<< HEAD
         user.last_sign_in_at = datetime.now(timezone.utc)
         db.commit()
+=======
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
         if user.role == "admin":
             return {"status": "requires_totp_setup", "return_to": "/settings/security"}
         return {"status": "authenticated", "return_to": return_to}
@@ -314,12 +325,16 @@ def create_app() -> FastAPI:
         if accepted_step is not None:
             user.last_totp_step = accepted_step
         challenge.consumed_at = now
+<<<<<<< HEAD
         user.last_sign_in_at = now
+=======
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
         session_token, csrf_token = issue_session(db, user.id)
         set_session_cookies(response, session_token, csrf_token)
         response.delete_cookie("ict301_challenge", path="/auth", samesite="strict", secure=settings.cookie_secure)
         return {"status": "authenticated", "return_to": challenge.return_to}
 
+<<<<<<< HEAD
     @application.get("/users/me/profile", response_model=ProfileResponse)
     def get_my_profile(user: User = Depends(get_current_user)) -> User:
         return user
@@ -398,6 +413,8 @@ def create_app() -> FastAPI:
         db.commit()
         return {"status": "Password changed. Other sessions were signed out."}
 
+=======
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
     return application
 
 

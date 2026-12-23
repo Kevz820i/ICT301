@@ -14,12 +14,18 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+<<<<<<< HEAD
     name: Mapped[str | None] = mapped_column(String(100))
+=======
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(60), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+<<<<<<< HEAD
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+=======
+>>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
     totp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     totp_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
     pending_totp_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
