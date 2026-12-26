@@ -2,11 +2,58 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
+import SecuritySettingsPage from "./SecuritySettingsPage.jsx";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.history.replaceState({}, "", "/");
+});
+
+describe("administrator verification reset", () => {
+  const admin = { email: "admin@example.com", role: "admin", totp_enabled: true, backup_codes_remaining: 10 };
+  const props = { onBack: vi.fn(), onSignOut: vi.fn(), onRefreshUser: vi.fn() };
+
+  it("confirms and submits a reset with the CSRF token", async () => {
+    const user = userEvent.setup();
+    document.cookie = "ict301_csrf=reset-csrf;path=/";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: "reset" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SecuritySettingsPage user={admin} {...props} />);
+    await user.type(screen.getByLabelText("Account email"), "person@example.com");
+    await user.click(screen.getByRole("button", { name: "Reset verification" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirm reset" }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/auth/totp/admin-reset",
+      expect.objectContaining({ body: JSON.stringify({ email: "person@example.com" }),
+        headers: expect.objectContaining({ "X-CSRF-Token": "reset-csrf" }) }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("must set up two-step verification again");
+  });
+
+  it("shows reset errors and hides the action from standard users", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ detail: "Account not found" }) }));
+    const { rerender } = render(<SecuritySettingsPage user={admin} {...props} />);
+    await user.type(screen.getByLabelText("Account email"), "missing@example.com");
+    await user.click(screen.getByRole("button", { name: "Reset verification" }));
+    await user.click(screen.getByRole("button", { name: "Confirm reset" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Account not found");
+    rerender(<SecuritySettingsPage user={{ ...admin, role: "user" }} {...props} />);
+    expect(screen.queryByLabelText("Account email")).not.toBeInTheDocument();
+  });
+
+  it("routes an account needing re-enrollment to security setup", async () => {
+    window.history.replaceState({}, "", "/dashboard");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ email: "person@example.com", role: "user", totp_enabled: false, totp_reenrollment_required: true }),
+    }));
+    render(<App />);
+    expect(await screen.findByText("Two-step verification was reset. Set it up again to continue.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Dashboard" })).not.toBeInTheDocument();
+  });
 });
 
 describe("sign-in flow", () => {
@@ -51,6 +98,30 @@ describe("sign-in flow", () => {
 
     await waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith("/dashboard"));
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ code: "ABCD-EFGH", method: "backup" });
+  });
+
+  it("clears the verification code after sign-out", async () => {
+    const user = userEvent.setup();
+    const authState = { id: 1, email: "person@example.com", role: "user", is_active: true, totp_enabled: true };
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "requires_totp" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => authState })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "signed_out" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "requires_totp" }) }));
+    render(<App />);
+    await user.type(screen.getByLabelText("Email address"), "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await user.click(await screen.findByRole("button", { name: "Backup code" }));
+    await user.type(screen.getByLabelText("Backup code"), "ABCD-EFGH");
+    await user.click(screen.getByRole("button", { name: /verify and sign in/i }));
+    await user.click(await screen.findByRole("button", { name: "Sign out" }));
+    await user.type(await screen.findByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByLabelText("6-digit code")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Backup code" }));
+    expect(screen.getByLabelText("Backup code")).toHaveValue("");
   });
 
   it("normalizes spaces from a pasted authenticator code", async () => {

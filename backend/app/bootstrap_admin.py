@@ -7,8 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.audit import record_security_event
 from app.database import SessionLocal
-from app.models import InitialAdministrator, SecurityAuditLog, User
+from app.models import InitialAdministrator, User
 from app.schemas import RegistrationRequest
 from app.security import hash_password
 
@@ -25,7 +26,7 @@ def create_first_administrator(db: Session, *, name: str, email: str, password: 
         user = User(name=payload.name, email=str(payload.email).lower(), password_hash=hash_password(payload.password), role="admin")
         db.add(user)
         db.flush()
-        db.add(SecurityAuditLog(user_id=user.id, event_type="initial_administrator_created"))
+        record_security_event(db, "initial_administrator_created", "success", user_id=user.id)
         db.commit()
     except (IntegrityError, ValueError):
         db.rollback()

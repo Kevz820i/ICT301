@@ -4,7 +4,7 @@ import pyotp
 from cryptography.fernet import Fernet
 
 from app.config import settings
-from app.models import AuthSession, BackupCode, User
+from app.models import AuthSession, BackupCode, SecurityAuditLog, User
 from app.security import decrypt_totp_secret
 
 
@@ -74,6 +74,14 @@ def test_totp_enrollment_confirms_code_before_activation_and_returns_qr(client, 
         backup_codes = db.query(BackupCode).filter_by(user_id=user.id).all()
         assert len(backup_codes) == 10
         assert not {backup.code_hash for backup in backup_codes} & set(confirmed.json()["backup_codes"])
+        events = db.query(SecurityAuditLog).all()
+        details = str([(event.event_type, event.outcome, event.reason, event.ip_address) for event in events])
+        provisioning_uri = pyotp.TOTP(body["secret"], digits=6, interval=30).provisioning_uri(
+            name=user.email, issuer_name="ICT301"
+        )
+        for secret_value in [body["secret"], body["qr_code_data_url"], provisioning_uri, code,
+                             session_token, csrf_token, *confirmed.json()["backup_codes"]]:
+            assert secret_value not in details
 
 
 def test_invalid_enrollment_code_leaves_two_step_verification_pending(client, monkeypatch):

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -21,6 +21,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     totp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    totp_reenrollment_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     totp_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
     pending_totp_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
     last_totp_step: Mapped[int | None] = mapped_column(Integer)
@@ -48,6 +49,7 @@ class AuthSession(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     csrf_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    second_factor_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -81,12 +83,24 @@ class LoginThrottle(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AuthRequestLimit(Base):
+    __tablename__ = "auth_request_limits"
+
+    peer_ip: Mapped[str] = mapped_column(String(45), primary_key=True)
+    timestamps: Mapped[list[float]] = mapped_column(JSON, nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class SecurityAuditLog(Base):
     __tablename__ = "security_audit_logs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    target_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False, default="unknown", server_default="unknown")
+    reason: Mapped[str | None] = mapped_column(String(64))
+    ip_address: Mapped[str | None] = mapped_column(String(45))
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 

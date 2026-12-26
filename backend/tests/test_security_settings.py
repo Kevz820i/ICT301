@@ -4,7 +4,7 @@ import pyotp
 from cryptography.fernet import Fernet
 
 from app.config import settings
-from app.models import BackupCode, User
+from app.models import BackupCode, SecurityAuditLog, User
 from app.security import backup_code_digest, encrypt_totp_secret, hash_password
 
 
@@ -52,6 +52,9 @@ def test_backup_code_regeneration_replaces_old_codes_once(client, monkeypatch):
     with client.app.state.testing_session() as db:
         stored_hashes = {item.code_hash for item in db.query(BackupCode).all()}
         assert stored_hashes == {backup_code_digest(code) for code in new_codes}
+        events = db.query(SecurityAuditLog).all()
+        assert {"totp_enabled", "backup_codes_regenerated"} <= {event.event_type for event in events}
+        assert all(code not in str([(event.event_type, event.reason) for event in events]) for code in old_codes + new_codes)
 
 
 def test_user_can_disable_totp_only_with_password_and_fresh_code(client, monkeypatch):
@@ -71,6 +74,7 @@ def test_user_can_disable_totp_only_with_password_and_fresh_code(client, monkeyp
         assert user.totp_enabled is False
         assert user.totp_secret_encrypted is None
         assert db.query(BackupCode).filter_by(user_id=user.id).count() == 0
+        assert db.query(SecurityAuditLog).filter_by(user_id=user.id, event_type="totp_disabled", outcome="success").count() == 1
 
 
 def test_user_cannot_disable_totp_with_wrong_password(client, monkeypatch):
@@ -83,6 +87,8 @@ def test_user_cannot_disable_totp_with_wrong_password(client, monkeypatch):
         headers={"X-CSRF-Token": csrf_token},
     )
     assert response.status_code == 401
+    with client.app.state.testing_session() as db:
+        assert db.query(SecurityAuditLog).filter_by(event_type="totp_disable_failed", outcome="failure").count() == 1
 
 
 def test_admin_must_enroll_and_cannot_disable_totp(client, monkeypatch):

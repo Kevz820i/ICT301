@@ -2,9 +2,10 @@ from datetime import datetime, timedelta, timezone
 
 import pyotp
 from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
 
 from app.config import settings
-from app.models import AuthSession, BackupCode, PendingAuthChallenge, User
+from app.models import AuthSession, BackupCode, LoginAttempt, LoginThrottle, PendingAuthChallenge, SecurityAuditLog, User
 from app.security import backup_code_digest, encrypt_totp_secret, matching_totp_step
 
 
@@ -88,6 +89,46 @@ def test_repeated_wrong_totp_codes_cancel_pending_challenge(client, monkeypatch)
         assert challenge.failed_attempts == 5
         assert challenge.consumed_at is not None
         assert db.query(AuthSession).count() == 0
+        assert db.query(SecurityAuditLog).filter_by(event_type="totp_verification_failed", outcome="failure").count() == 5
+        assert db.query(SecurityAuditLog).filter_by(event_type="sign_in_lockout", reason="second_factor_failure_limit").count() == 1
+    assert client.post("/auth/login", json={"email": "person@example.com", "password": "Correct horse battery1!"}).status_code == 429
+
+
+def test_second_factor_failures_pause_all_challenges_until_expiry(client, monkeypatch):
+    secret = totp_sign_in(client, monkeypatch)
+    wrong_code = unused_totp_code(secret)
+    with TestClient(client.app, client=("127.0.0.1", 50001)) as other:
+        assert other.post("/auth/login", json={"email": "person@example.com", "password": "Correct horse battery1!"}).status_code == 200
+        for _ in range(3):
+            assert client.post("/auth/totp/verify", json={"code": wrong_code}).status_code == 401
+        for _ in range(2):
+            assert other.post("/auth/totp/verify", json={"code": wrong_code}).status_code == 401
+        valid_code = pyotp.TOTP(secret, digits=6, interval=30).now()
+        assert client.post("/auth/totp/verify", json={"code": valid_code}).status_code == 429
+        assert other.post("/auth/login", json={"email": "person@example.com", "password": "Correct horse battery1!"}).status_code == 429
+        with client.app.state.testing_session() as db:
+            throttle = db.query(LoginThrottle).one()
+            assert throttle.locked_until.replace(tzinfo=timezone.utc) > datetime.now(timezone.utc) + timedelta(minutes=14)
+            throttle.locked_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+            db.commit()
+        assert client.post("/auth/totp/verify", json={"code": valid_code}).status_code == 200
+        with client.app.state.testing_session() as db:
+            assert db.query(LoginAttempt).count() == 0
+
+
+def test_second_factor_failure_window_expires_and_success_resets_it(client, monkeypatch):
+    secret = totp_sign_in(client, monkeypatch)
+    wrong_code = unused_totp_code(secret)
+    assert client.post("/auth/totp/verify", json={"code": wrong_code}).status_code == 401
+    with client.app.state.testing_session() as db:
+        db.query(LoginAttempt).one().created_at = datetime.now(timezone.utc) - timedelta(minutes=16)
+        db.commit()
+    for _ in range(3):
+        assert client.post("/auth/totp/verify", json={"code": wrong_code}).status_code == 401
+    assert client.post("/auth/totp/verify", json={"code": pyotp.TOTP(secret).now()}).status_code == 200
+    with client.app.state.testing_session() as db:
+        assert db.query(LoginThrottle).one().locked_until is None
+        assert db.query(LoginAttempt).count() == 0
 
 
 def test_replayed_totp_step_is_rejected(client, monkeypatch):
@@ -133,3 +174,6 @@ def test_selected_backup_code_is_consumed_once(client, monkeypatch):
         backup = db.query(BackupCode).one()
         assert backup.code_hash == backup_code_digest(backup_value)
         assert backup.used_at is not None
+        event = db.query(SecurityAuditLog).filter_by(event_type="backup_code_used").one()
+        assert event.outcome == "success"
+        assert backup_value not in str((event.event_type, event.outcome, event.reason, event.ip_address))

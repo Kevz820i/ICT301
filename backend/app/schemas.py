@@ -80,7 +80,14 @@ class UserResponse(BaseModel):
 
 class AuthStateResponse(UserResponse):
     totp_enabled: bool
+    totp_reenrollment_required: bool
     backup_codes_remaining: int
+
+
+class AdminTotpResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
 
 
 class ErrorResponse(BaseModel):

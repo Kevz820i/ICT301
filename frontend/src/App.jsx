@@ -85,11 +85,12 @@ export default function App({ onAuthenticated }) {
       .then((user) => {
         if (!active) return;
         setCurrentUser(user);
+        const setupRequired = user.totp_reenrollment_required || (user.role === "admin" && !user.totp_enabled);
         if (page === "register") {
-          navigate(user.role === "admin" && !user.totp_enabled ? "/settings/security" : "/dashboard", true);
+          navigate(setupRequired ? "/settings/security" : "/dashboard", true);
           return;
         }
-        if (user.role === "admin" && !user.totp_enabled && page !== "security") {
+        if (setupRequired && page !== "security") {
           navigate("/settings/security", true);
         }
       })
@@ -169,6 +170,8 @@ export default function App({ onAuthenticated }) {
       }
 
       if (result.status === "authenticated") {
+        setCode("");
+        setMethod("authenticator");
         const requested = requestedPath();
         const destination = result.return_to && result.return_to !== "/"
           ? result.return_to
@@ -203,6 +206,8 @@ export default function App({ onAuthenticated }) {
       setSessionNotice("");
       setStage("password");
       setPassword("");
+      setCode("");
+      setMethod("authenticator");
       navigate("/");
     } catch {
       setWorkspaceError("Unable to sign out. Please try again.");
