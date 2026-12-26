@@ -1,4 +1,4 @@
-export default function DashboardPage({ user, onOpenSecurity, onSignOut, error }) {
+export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, onOpenURLDomainSenderCheck, onSignOut, error }) {
   return (
     <main className="workspace-shell">
       <header className="workspace-header">
@@ -23,6 +23,23 @@ export default function DashboardPage({ user, onOpenSecurity, onSignOut, error }
           <span>
             <strong>Security settings</strong>
             <small>{user.totp_enabled ? "Two-step verification is on" : "Protect your account with an authenticator app"}</small>
+          </span>
+          <span className="row-arrow" aria-hidden="true">↗</span>
+        </button>
+
+        <div className="workspace-section-heading"><h2>Email security</h2><span>02</span></div>
+        <button className="workspace-row" type="button" onClick={onOpenEmailCheck}>
+          <span>
+            <strong>Check an email</strong>
+            <small>Get a private, rule-based phishing assessment</small>
+          </span>
+          <span className="row-arrow" aria-hidden="true">↗</span>
+        </button>
+
+        <button className="workspace-row" type="button" onClick={onOpenURLDomainSenderCheck}>
+          <span>
+            <strong>Check a link, domain, or sender</strong>
+            <small>Inspect suspicious addresses without opening them</small>
           </span>
           <span className="row-arrow" aria-hidden="true">↗</span>
         </button>

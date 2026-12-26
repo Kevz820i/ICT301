@@ -434,3 +434,173 @@ describe("sign-in flow", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("email phishing check", () => {
+  it("opens from the dashboard, submits an email, and renders the result and metadata-only history", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/dashboard");
+    document.cookie = "ict301_csrf=email-csrf;path=/";
+    const authState = {
+      id: 1,
+      email: "person@example.com",
+      role: "user",
+      is_active: true,
+      totp_enabled: false,
+      backup_codes_remaining: 0,
+    };
+    const emailText = "Please enter your password to review account access safely.";
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => authState })
+      .mockResolvedValueOnce({ ok: true, json: async () => authState })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          items: [{
+            id: 5,
+            created_at: "2026-12-26T09:00:00Z",
+            score: 15,
+            risk_level: "Low risk",
+            warning_signs: ["URGENCY_LANGUAGE"],
+            result_source: "rules",
+          }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 6,
+          created_at: "2026-12-26T09:05:00Z",
+          score: 70,
+          risk_level: "High risk",
+          findings: [{
+            warning_sign: "CREDENTIAL_REQUEST",
+            explanation: "The message asks for a password or authentication code.",
+          }],
+          result_source: "rules",
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /check an email/i }));
+    expect(await screen.findByRole("heading", { name: "Check an email" })).toBeInTheDocument();
+    expect(await screen.findByText(/Warning signs: URGENCY_LANGUAGE/)).toBeInTheDocument();
+    expect(screen.getByText(/Your message is processed for this check and then discarded/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Email message"), emailText);
+    await user.click(screen.getByRole("button", { name: /check email/i }));
+
+    expect(await screen.findByRole("heading", { name: "Analysis result" })).toBeInTheDocument();
+    expect(screen.getByText("The message asks for a password or authentication code.")).toBeInTheDocument();
+    expect(screen.getByText("Do not click links or reply. Contact the organization using a trusted phone number or website.")).toBeInTheDocument();
+    expect(screen.getByText("Automated checks can be wrong. Treat this result as guidance, not a guarantee.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email message")).toHaveValue("");
+    expect(screen.queryByText(emailText)).not.toBeInTheDocument();
+    expect(screen.getByText(/Warning signs: CREDENTIAL_REQUEST/)).toBeInTheDocument();
+
+    expect(fetchMock.mock.calls[3][0]).toBe("http://localhost:8000/detection/email-check");
+    expect(fetchMock.mock.calls[3][1].headers["X-CSRF-Token"]).toBe("email-csrf");
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ email_text: emailText });
+  });
+});
+
+describe("URL, domain, and sender check", () => {
+  it("opens from the dashboard, displays values as inert text, and clears them", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/dashboard");
+    document.cookie = "ict301_csrf=url-csrf;path=/";
+    const authState = {
+      id: 1,
+      email: "person@example.com",
+      role: "user",
+      is_active: true,
+      totp_enabled: false,
+      backup_codes_remaining: 0,
+    };
+    const urlResult = {
+      id: 20,
+      score: 20,
+      risk_level: "Low risk",
+      findings: [{
+        warning_sign: "SHORTENED_URL",
+        explanation: "The address is shortened and hides its destination.",
+      }],
+      result_source: "rules",
+    };
+    const senderResult = {
+      id: 21,
+      score: 95,
+      risk_level: "High risk",
+      findings: [
+        { warning_sign: "SENDER_ADDRESS_MISMATCH", explanation: "The sender address does not fit the claimed sender." },
+        { warning_sign: "DISPLAY_NAME_DOMAIN_MISMATCH", explanation: "The display name and address domain do not match." },
+        { warning_sign: "BRAND_IMPERSONATION", explanation: "The sender appears to imitate a known brand." },
+        { warning_sign: "REPLY_TO_MISMATCH", explanation: "The reply-to address differs from the sender address." },
+      ],
+      result_source: "rules",
+    };
+    const fetchMock = vi.fn((url, options = {}) => {
+      if (url.endsWith("/auth/me")) return Promise.resolve({ ok: true, json: async () => authState });
+      if (url.endsWith("/detection/url-domain-sender-check")) {
+        const request = JSON.parse(options.body);
+        return Promise.resolve({
+          ok: true,
+          json: async () => request.input_type === "sender" ? senderResult : urlResult,
+        });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /check a link, domain, or sender/i }));
+    expect(await screen.findByRole("heading", { name: "Check a link, domain, or sender" })).toBeInTheDocument();
+    expect(screen.getByText(/Submitted values are checked locally and are never saved/)).toBeInTheDocument();
+    const url = "https://bit.ly/example";
+    await user.type(screen.getByLabelText("URL"), url);
+    await user.click(screen.getByRole("button", { name: "Check url" }));
+
+    const urlValue = await screen.findByLabelText("URL value");
+    expect(urlValue).toHaveTextContent(url);
+    expect(urlValue.querySelector("a")).toBeNull();
+    expect(urlValue.querySelector("mark")).toHaveTextContent("bit.ly");
+    expect(screen.getByLabelText("URL")).toHaveValue("");
+    expect(fetchMock.mock.calls.find(([, options]) => options?.body)?.[0])
+      .toBe("http://localhost:8000/detection/url-domain-sender-check");
+    const urlRequest = JSON.parse(fetchMock.mock.calls.find(([, options]) => options?.body)[1].body);
+    expect(urlRequest).toEqual({ input_type: "url", value: url });
+    expect(fetchMock.mock.calls.find(([, options]) => options?.body)[1].headers["X-CSRF-Token"]).toBe("url-csrf");
+
+    await user.click(screen.getByRole("button", { name: "Clear result and inspected values" }));
+    expect(screen.queryByLabelText("URL value")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Analysis result" })).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("What would you like to check?"), "sender");
+    const senderAddress = "billing@attacker.example";
+    const displayName = "PayPal Support";
+    const replyTo = "reply@other.example";
+    await user.type(screen.getByLabelText("Sender email address"), senderAddress);
+    await user.type(screen.getByLabelText("Display name (optional)"), displayName);
+    await user.type(screen.getByLabelText("Reply-to address (optional)"), replyTo);
+    await user.click(screen.getByRole("button", { name: "Check sender" }));
+
+    const senderValue = await screen.findByLabelText("Sender address value");
+    expect(senderValue).toHaveTextContent(senderAddress);
+    expect(senderValue.querySelector("a")).toBeNull();
+    expect(senderValue.querySelector("mark")).toHaveTextContent(senderAddress);
+    expect(screen.getByLabelText("Display name value").querySelector("mark")).toHaveTextContent(displayName);
+    expect(screen.getByLabelText("Reply-to address value").querySelector("mark")).toHaveTextContent(replyTo);
+    expect(screen.getByText("Do not open the address or reply. Verify the sender through a separate, trusted channel.")).toBeInTheDocument();
+    const senderRequest = JSON.parse(fetchMock.mock.calls.filter(([, options]) => options?.body)[1][1].body);
+    expect(senderRequest).toEqual({
+      input_type: "sender",
+      sender_address: senderAddress,
+      display_name: displayName,
+      reply_to: replyTo,
+    });
+
+    await user.click(screen.getByRole("button", { name: "← Dashboard" }));
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByText(senderAddress)).not.toBeInTheDocument();
+  });
+});

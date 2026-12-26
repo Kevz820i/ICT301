@@ -9,7 +9,7 @@ See proposal.md for motivation and specs/email-phishing-detection/spec.md for th
 **Goals:**
 - Reuse the existing authenticated-user dependency and local React/PostgreSQL stack.
 - Keep scoring deterministic, explainable, bounded, and independent of network services.
-- Persist the original email with its result while keeping ownership, history previews, and logs appropriately constrained.
+- Persist only non-sensitive scan metadata while keeping ownership and operational history appropriately constrained; discard submitted content after producing the result.
 
 **Non-Goals:**
 - AI analysis, attachment scanning, mailbox integration, feedback, or administrator-editable rules.
@@ -23,26 +23,26 @@ See proposal.md for motivation and specs/email-phishing-detection/spec.md for th
 
 3. **Use small, explicit dictionaries for the first prototype.** Keep urgency phrases, credential/payment terms, known shortener domains, and brand domains in version-controlled rule configuration. Normalize domains with IDNA before comparison; flag only a configured lookalike match using a documented string-distance threshold. A curated list and conservative matching are preferable to an opaque external service, but will miss new brands and may produce false positives.
 
-4. **Persist original text with the result, but never in logs or responses.** Add `email_text VARCHAR(20000) NOT NULL` to the new `email_detection_results` table alongside the generated ID, user foreign key, creation timestamp, integer score, risk label, and JSON reasons. Since no detection table or migration exists yet, the initial Alembic migration creates the table with this bounded column; no backfill is needed. The authenticated `POST /detection/email-check` handler saves the text and returns result metadata/reasons without echoing the full text.
+4. **Persist only non-sensitive result metadata.** Add an `email_detection_results` table containing the generated ID, user foreign key, creation timestamp, input type, integer score, risk label, JSON warning-sign names, and result source. Do not add columns for email text, sender or reply-to addresses, subject, or links. The authenticated `POST /detection/email-check` handler processes content in memory, saves only metadata, and discards the content after preparing the result.
 
-5. **Expose history through a minimal owner-scoped projection.** Add `GET /detection/email-checks` using the authenticated user's ID from the session. Select only result fields needed by the history view and compute `email_preview` from the first 200 characters in the database query; never serialize `email_text`. This supports the requested preview without exposing complete messages to the history UI or other users.
+5. **Expose history through a minimal owner-scoped projection.** Add `GET /detection/email-checks` using the authenticated user's ID from the session. Return only saved metadata; never return submitted content, addresses, subject, or links.
 
 6. **Keep submitted content out of logs.** Do not log request bodies, rule input, or submitted text in application/access logs. Validation and exception messages must describe the field/limit without embedding its value. Test log output with a unique marker in submitted email text and assert that the marker is absent.
 
-7. **Keep the React view plain-text and reviewable.** Add an authenticated check page reachable from the dashboard. Submit the textarea value as JSON, show the score, risk label, reasons, general advice, and automated-check disclaimer. Render reasons and the short history preview as text, never as HTML. Remind users to paste only the relevant email content.
+7. **Keep the React view plain-text and reviewable.** Add an authenticated check page reachable from the dashboard. Submit the textarea value as JSON, show the score, risk label, reasons, general advice, and automated-check disclaimer. Render reasons and result metadata as text, never as HTML. Remind users to paste only the relevant email content.
 
 ## Risks / Trade-offs
 
 - [Keyword rules miss novel wording and can flag benign messages] -> State that results are automated and may be wrong, list exact matched reasons, and treat weights as tunable prototype values.
 - [Lookalike detection depends on a small brand list and string distance] -> Keep the list and threshold explicit and covered by tests; do not present a match as proof of impersonation.
 - [URL parsing may misread unusual pasted formatting] -> Support the documented HTML-anchor, Markdown-link, and raw-URL forms; add parser tests and never follow a parsed link.
-- [Persisted email contains sensitive personal information] -> Restrict row access to the owner, never include the full text in history responses or logs, and apply the eventual PRD-020 retention policy before production use.
+- [Scan metadata may still reveal user activity] -> Restrict row access to the owner and apply the eventual PRD-020 metadata-retention policy before production use; never persist submitted content.
 
 ## Migration Plan
 
-1. Add an additive Alembic migration creating the result table, including `email_text VARCHAR(20000)`, and owner/creation-time index; no existing data needs backfill.
+1. Add an additive Alembic migration creating the result table with metadata-only columns and an owner/creation-time index; no existing data needs backfill.
 2. Deploy the API and React route after applying the migration. Roll back by removing the route/UI and, if no submitted emails must be retained, dropping only the new result table.
 
 ## Open Questions
 
-- Confirm the result-retention period when PRD-020 is implemented; until then, the prototype retains original email text with its result and exposes only the first 200 characters in history.
+- Confirm the result-metadata retention period when PRD-020 is implemented; submitted email content is never retained.

@@ -17,20 +17,26 @@ from app.audit import record_security_event
 from app.config import settings
 from app.auth import get_current_session, get_current_user, issue_session, require_csrf, set_session_cookies
 from app.database import get_db
-from app.models import AuthSession, BackupCode, LoginAttempt, LoginThrottle, PendingAuthChallenge, User
+from app.email_detection import analyze_email, analyze_sender_details, analyze_url_or_domain
+from app.models import AuthSession, BackupCode, EmailDetectionResult, LoginAttempt, LoginThrottle, PendingAuthChallenge, User
 from app.rate_limit import allow_auth_request
 from app.schemas import (
     AdminTotpResetRequest,
     AuthStateResponse,
     COMMON_PASSWORDS,
     DisableTotpRequest,
+    EmailCheckRequest,
+    EmailCheckResponse,
+    EmailDetectionHistoryResponse,
     LoginRequest,
     PasswordChangeRequest,
     ProfileResponse,
     ProfileUpdateRequest,
     RegistrationRequest,
     ResetPasswordRequest,
+    SenderCheckRequest,
     TotpCodeRequest,
+    URLDomainSenderCheckRequest,
     UserResponse,
 )
 from app.security import (
@@ -91,6 +97,115 @@ def create_app() -> FastAPI:
     @application.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @application.post(
+        "/detection/email-check",
+        response_model=EmailCheckResponse,
+        dependencies=[Depends(require_csrf)],
+    )
+    def check_email(
+        payload: EmailCheckRequest,
+        user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ) -> dict[str, object]:
+        analysis = analyze_email(payload.email_text)
+        result = EmailDetectionResult(
+            user_id=user.id,
+            created_at=datetime.now(timezone.utc),
+            input_type="email",
+            score=analysis.score,
+            risk_level=analysis.risk_level,
+            warning_signs=[finding.warning_sign for finding in analysis.findings],
+            result_source="rules",
+        )
+        db.add(result)
+        db.commit()
+        db.refresh(result)
+        return {
+            "id": result.id,
+            "created_at": result.created_at,
+            "score": result.score,
+            "risk_level": result.risk_level,
+            "findings": [
+                {"warning_sign": finding.warning_sign, "explanation": finding.explanation}
+                for finding in analysis.findings
+            ],
+            "result_source": result.result_source,
+        }
+
+    @application.post(
+        "/detection/url-domain-sender-check",
+        response_model=EmailCheckResponse,
+        dependencies=[Depends(require_csrf)],
+    )
+    def check_url_domain_sender(
+        payload: URLDomainSenderCheckRequest,
+        user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ) -> dict[str, object]:
+        if isinstance(payload, SenderCheckRequest):
+            analysis = analyze_sender_details(
+                payload.sender_address,
+                payload.display_name,
+                payload.reply_to,
+            )
+        else:
+            analysis = analyze_url_or_domain(payload.value, payload.input_type)
+
+        result = EmailDetectionResult(
+            user_id=user.id,
+            created_at=datetime.now(timezone.utc),
+            input_type=payload.input_type,
+            score=analysis.score,
+            risk_level=analysis.risk_level,
+            warning_signs=[finding.warning_sign for finding in analysis.findings],
+            result_source="rules",
+        )
+        db.add(result)
+        db.commit()
+        db.refresh(result)
+        return {
+            "id": result.id,
+            "created_at": result.created_at,
+            "score": result.score,
+            "risk_level": result.risk_level,
+            "findings": [
+                {"warning_sign": finding.warning_sign, "explanation": finding.explanation}
+                for finding in analysis.findings
+            ],
+            "result_source": result.result_source,
+        }
+
+    @application.get("/detection/email-checks", response_model=EmailDetectionHistoryResponse)
+    def get_email_check_history(
+        user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ) -> dict[str, list[dict[str, object]]]:
+        records = db.execute(
+            select(
+                EmailDetectionResult.id,
+                EmailDetectionResult.created_at,
+                EmailDetectionResult.score,
+                EmailDetectionResult.risk_level,
+                EmailDetectionResult.warning_signs,
+                EmailDetectionResult.result_source,
+            )
+            .where(EmailDetectionResult.user_id == user.id)
+            .order_by(EmailDetectionResult.created_at.desc(), EmailDetectionResult.id.desc())
+        ).all()
+        return {
+            "items": [
+                {
+                    "id": record.id,
+                    "created_at": record.created_at,
+                    "score": record.score,
+                    "risk_level": record.risk_level,
+                    "warning_signs": record.warning_signs,
+                    "result_source": record.result_source,
+                }
+                for record in records
+            ]
+        }
 
     @application.get("/auth/me", response_model=AuthStateResponse)
     def current_user(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, object]:

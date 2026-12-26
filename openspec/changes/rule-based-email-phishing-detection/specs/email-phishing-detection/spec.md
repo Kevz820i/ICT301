@@ -75,8 +75,8 @@ The system SHALL assign fixed weights to matched warning signs, cap the total sc
 - **WHEN** the calculated score is within a defined score band
 - **THEN** the result uses that band's corresponding Low, Medium, or High risk label
 
-### Requirement: Explain and save each result with the original email
-The system SHALL return the score, risk label, and plain-language reasons, and SHALL save each result with its owner, timestamp, score, risk label, reasons, and original email text of no more than 20,000 characters.
+### Requirement: Explain and save each result without submitted content
+The system SHALL return the score, risk label, and plain-language reasons, and SHALL save only non-sensitive result metadata: owner, timestamp, input type, score, risk label, warning-sign names, and result source. The system SHALL NOT persist submitted email text, sender or reply-to addresses, subject, or links.
 
 #### Scenario: Warning signs are found
 - **WHEN** a check matches one or more rules
@@ -86,20 +86,20 @@ The system SHALL return the score, risk label, and plain-language reasons, and S
 - **WHEN** a check matches no configured rule
 - **THEN** the result has a Low risk score, states that no configured warning signs were found, and reminds the user that automated checks may be wrong
 
-#### Scenario: Result and original email are persisted privately
+#### Scenario: Result metadata is persisted privately
 - **WHEN** a signed-in user completes a check
-- **THEN** the system saves the original email text and result metadata under that user
+- **THEN** the system saves only non-sensitive result metadata under that user and discards the submitted content
 
-#### Scenario: Email text is never logged
+#### Scenario: Submitted content is never retained or logged
 - **WHEN** the system processes, stores, or returns an email check
-- **THEN** application, access, and error logs do not contain the submitted email text
+- **THEN** submitted email text, sender or reply-to addresses, subject, and links do not appear in stored records or application, access, and error logs
 
-### Requirement: Return owner-scoped history with short email previews
-The system SHALL list only the signed-in user's saved results and SHALL return an `email_preview` containing no more than the first 200 characters of each email, never the full email text.
+### Requirement: Return owner-scoped result history
+The system SHALL list only the signed-in user's saved non-sensitive result metadata and SHALL NOT return submitted email content, addresses, subject, or links.
 
-#### Scenario: History returns a preview
+#### Scenario: History returns metadata only
 - **WHEN** a signed-in user requests their check history
-- **THEN** each result includes at most the first 200 characters of the stored email in `email_preview` and does not include the full email text
+- **THEN** each result includes non-sensitive scan details and no submitted email content or preview
 
 #### Scenario: History excludes other users' results
 - **WHEN** a user requests their check history

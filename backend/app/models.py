@@ -108,3 +108,18 @@ class InitialAdministrator(Base):
     __tablename__ = "initial_administrator"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+class EmailDetectionResult(Base):
+    __tablename__ = "email_detection_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    input_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
+    warning_signs: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    result_source: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    __table_args__ = (Index("ix_email_detection_results_user_created_at", "user_id", "created_at"),)
