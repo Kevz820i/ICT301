@@ -12,7 +12,7 @@ def signed_in_client(client, *, monkeypatch):
     monkeypatch.setattr(settings, "totp_encryption_key", Fernet.generate_key().decode("ascii"))
     registered = client.post(
         "/auth/register",
-        json={"email": "person@example.com", "password": "Correct horse battery1!"},
+        json={"name": "Test Person", "email": "person@example.com", "password": "Correct horse battery1!"},
     )
     assert registered.status_code == 201
     logged_in = client.post(

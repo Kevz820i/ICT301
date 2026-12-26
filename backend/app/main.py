@@ -3,20 +3,19 @@ from uuid import uuid4
 
 import pyotp
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-<<<<<<< HEAD
+from fastapi.responses import JSONResponse
 from sqlalchemy import delete, func, select, update
-=======
-from sqlalchemy import delete, func, select
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.auth import get_current_session, get_current_user, issue_session, require_csrf, set_session_cookies
 from app.database import get_db
-from app.models import AuthSession, BackupCode, PendingAuthChallenge, User
-<<<<<<< HEAD
+from app.models import AuthSession, BackupCode, LoginAttempt, LoginThrottle, PendingAuthChallenge, SecurityAuditLog, User
 from app.schemas import (
     AuthStateResponse,
     COMMON_PASSWORDS,
@@ -30,9 +29,6 @@ from app.schemas import (
     TotpCodeRequest,
     UserResponse,
 )
-=======
-from app.schemas import AuthStateResponse, DisableTotpRequest, LoginRequest, RegistrationRequest, TotpCodeRequest, UserResponse
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
 from app.security import (
     decrypt_totp_secret,
     backup_code_digest,
@@ -50,6 +46,20 @@ from app.security import (
 
 def create_app() -> FastAPI:
     application = FastAPI(title="ICT301 Authentication API")
+
+    @application.exception_handler(RequestValidationError)
+    def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        if request.url.path == "/auth/register":
+            db_generator = request.app.dependency_overrides.get(get_db, get_db)()
+            try:
+                db = next(db_generator)
+                db.add(SecurityAuditLog(event_type="registration_failed"))
+                db.commit()
+            finally:
+                db_generator.close()
+        errors = [{key: error[key] for key in ("type", "loc", "msg") if key in error} for error in exc.errors()]
+        return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content={"detail": errors})
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -87,6 +97,7 @@ def create_app() -> FastAPI:
         db: Session = Depends(get_db),
     ) -> dict[str, str]:
         auth_session.revoked_at = datetime.now(timezone.utc)
+        db.add(SecurityAuditLog(user_id=auth_session.user_id, event_type="sign_out"))
         db.commit()
         response.delete_cookie(settings.session_cookie_name, path="/", samesite="strict", secure=settings.cookie_secure)
         response.delete_cookie(settings.csrf_cookie_name, path="/", samesite="strict", secure=settings.cookie_secure)
@@ -101,33 +112,85 @@ def create_app() -> FastAPI:
         email = str(payload.email).strip().lower()
         existing = db.scalar(select(User).where(User.email == email))
         if existing:
+            db.add(SecurityAuditLog(user_id=existing.id, event_type="registration_failed"))
+            db.commit()
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists")
 
-        user = User(email=email, password_hash=hash_password(payload.password))
+        user = User(name=payload.name, email=email, password_hash=hash_password(payload.password))
         db.add(user)
         try:
-            db.commit()
+            db.flush()
         except IntegrityError:
             db.rollback()
+            db.add(SecurityAuditLog(event_type="registration_failed"))
+            db.commit()
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists") from None
+        db.add(SecurityAuditLog(user_id=user.id, event_type="registration_succeeded"))
+        db.commit()
         db.refresh(user)
         return user
 
     @application.post("/auth/login")
     def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> dict[str, object]:
         email = str(payload.email).strip().lower()
+        key = token_digest(email)
+        dialect = db.get_bind().dialect.name
+        if dialect == "postgresql":
+            insert_throttle = postgres_insert(LoginThrottle)
+        elif dialect == "sqlite":
+            insert_throttle = sqlite_insert(LoginThrottle)
+        else:
+            raise RuntimeError(f"Unsupported database for login throttling: {dialect}")
+        db.execute(
+            insert_throttle.values(account_key=key)
+            .on_conflict_do_nothing(index_elements=["account_key"])
+        )
+        throttle = db.scalar(select(LoginThrottle).where(LoginThrottle.account_key == key).with_for_update())
+        if throttle is None:
+            raise RuntimeError("Could not establish login throttle")
+        now = datetime.now(timezone.utc)
+        locked_until = throttle.locked_until
+        if locked_until is not None and locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
         user = db.scalar(select(User).where(User.email == email))
+        if locked_until is not None and now < locked_until:
+            db.add(SecurityAuditLog(user_id=user.id if user else None, event_type="sign_in_locked"))
+            db.commit()
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many attempts. Try again later.")
+        if locked_until is not None:
+            db.execute(delete(LoginAttempt).where(LoginAttempt.account_key == key, LoginAttempt.is_second_factor.is_(False)))
+            throttle.locked_until = None
         if user is None or not verify_password(payload.password, user.password_hash):
+            now = datetime.now(timezone.utc)
+            db.add(LoginAttempt(account_key=key, is_second_factor=False, created_at=now))
+            db.flush()
+            failures = db.scalar(
+                select(func.count(LoginAttempt.id)).where(
+                    LoginAttempt.account_key == key,
+                    LoginAttempt.is_second_factor.is_(False),
+                    LoginAttempt.created_at >= now - timedelta(minutes=15),
+                )
+            )
+            db.add(SecurityAuditLog(user_id=user.id if user else None, event_type="sign_in_failed"))
+            if failures >= 5:
+                throttle.locked_until = now + timedelta(minutes=15)
+                db.add(SecurityAuditLog(user_id=user.id if user else None, event_type="sign_in_lockout"))
+            db.commit()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Email or password is incorrect",
             )
         if not user.is_active:
+            db.add(SecurityAuditLog(user_id=user.id, event_type="sign_in_failed"))
+            db.commit()
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="This account is deactivated. Contact an administrator.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Email or password is incorrect",
             )
 
+        db.execute(delete(LoginAttempt).where(LoginAttempt.account_key == key, LoginAttempt.is_second_factor.is_(False)))
+        throttle.locked_until = None
+        db.add(SecurityAuditLog(user_id=user.id, event_type="sign_in_succeeded" if not user.totp_enabled else "sign_in_challenge"))
         return_to = safe_return_path(payload.return_to)
         if user.totp_enabled:
             challenge_token = new_opaque_token()
@@ -153,11 +216,8 @@ def create_app() -> FastAPI:
 
         session_token, csrf_token = issue_session(db, user.id)
         set_session_cookies(response, session_token, csrf_token)
-<<<<<<< HEAD
         user.last_sign_in_at = datetime.now(timezone.utc)
         db.commit()
-=======
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
         if user.role == "admin":
             return {"status": "requires_totp_setup", "return_to": "/settings/security"}
         return {"status": "authenticated", "return_to": return_to}
@@ -330,16 +390,13 @@ def create_app() -> FastAPI:
         if accepted_step is not None:
             user.last_totp_step = accepted_step
         challenge.consumed_at = now
-<<<<<<< HEAD
         user.last_sign_in_at = now
-=======
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
+        db.add(SecurityAuditLog(user_id=user.id, event_type="sign_in_succeeded"))
         session_token, csrf_token = issue_session(db, user.id)
         set_session_cookies(response, session_token, csrf_token)
         response.delete_cookie("ict301_challenge", path="/auth", samesite="strict", secure=settings.cookie_secure)
         return {"status": "authenticated", "return_to": challenge.return_to}
 
-<<<<<<< HEAD
     @application.get("/users/me/profile", response_model=ProfileResponse)
     def get_my_profile(user: User = Depends(get_current_user)) -> User:
         return user

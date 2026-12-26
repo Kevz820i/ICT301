@@ -88,7 +88,9 @@ describe("sign-in flow", () => {
 
   it("links to registration and submits email/password before returning to sign-in", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn().mockResolvedValue({
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }),
+    }).mockResolvedValue({
       ok: true,
       json: async () => ({ id: 7, email: "person@example.com", role: "user", is_active: true }),
     });
@@ -100,6 +102,7 @@ describe("sign-in flow", () => {
     cleanup();
     render(<App />);
 
+    await user.type(await screen.findByLabelText("Full name"), "Test Person");
     await user.type(screen.getByLabelText("Email address"), "person@example.com");
     await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
     await user.type(screen.getByLabelText("Verify password"), "Correct horse battery1!");
@@ -109,7 +112,7 @@ describe("sign-in flow", () => {
       "http://localhost:8000/auth/register",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ email: "person@example.com", password: "Correct horse battery1!" }),
+        body: JSON.stringify({ name: "Test Person", email: "person@example.com", password: "Correct horse battery1!" }),
       }),
     ));
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
@@ -120,12 +123,15 @@ describe("sign-in flow", () => {
   it("shows registration API errors", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/register");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({
+      ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }),
+    }).mockResolvedValue({
       ok: false,
       json: async () => ({ detail: "An account with this email already exists" }),
     }));
     render(<App />);
 
+    await user.type(await screen.findByLabelText("Full name"), "Test Person");
     await user.type(screen.getByLabelText("Email address"), "person@example.com");
     await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
     await user.type(screen.getByLabelText("Verify password"), "Correct horse battery1!");
@@ -137,12 +143,15 @@ describe("sign-in flow", () => {
   it("renders FastAPI field-validation errors clearly", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/register");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({
+      ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }),
+    }).mockResolvedValue({
       ok: false,
       json: async () => ({ detail: [{ msg: "Value error, Password must be at most 72 UTF-8 bytes" }] }),
     }));
     render(<App />);
 
+    await user.type(await screen.findByLabelText("Full name"), "Test Person");
     await user.type(screen.getByLabelText("Email address"), "person@example.com");
     await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
     await user.type(screen.getByLabelText("Verify password"), "Correct horse battery1!");
@@ -154,29 +163,51 @@ describe("sign-in flow", () => {
   it("updates all five password requirement indicators as the password is typed", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/register");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }),
+    }));
     render(<App />);
 
-    const password = screen.getByLabelText("Password");
+    const password = await screen.findByLabelText("Password");
     const requirements = within(screen.getByRole("list", { name: "Password requirements" }));
     expect(requirements.getAllByRole("listitem")).toHaveLength(5);
     await user.type(password, "Abcdefg1!");
+    expect(requirements.getByText("At least 12 characters").closest("li")).toHaveClass("rule-unmet");
+    await user.type(password, "abcd");
     expect(requirements.getAllByRole("listitem").every((item) => item.classList.contains("rule-met"))).toBe(true);
   });
 
   it("blocks registration when verify password does not match", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }),
+    });
     window.history.replaceState({}, "", "/register");
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
+    await user.type(await screen.findByLabelText("Full name"), "Test Person");
     await user.type(screen.getByLabelText("Email address"), "person@example.com");
     await user.type(screen.getByLabelText("Password"), "Correct horse battery1!");
     await user.type(screen.getByLabelText("Verify password"), "Correct horse battery2!");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Passwords do not match.");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "http://localhost:8000/auth/register",
+      expect.anything(),
+    );
+  });
+
+  it("redirects signed-in visitors away from registration", async () => {
+    window.history.replaceState({}, "", "/register");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 1, email: "person@example.com", role: "user", is_active: true, totp_enabled: false }),
+    }));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Register" })).not.toBeInTheDocument();
   });
 
   it("opens the dashboard after sign-in, navigates to security settings, and signs out", async () => {

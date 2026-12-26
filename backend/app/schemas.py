@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 from datetime import datetime
 from typing import Literal
 import re
@@ -16,19 +15,22 @@ COMMON_PASSWORDS = {
     "welcome",
     "admin123",
 }
-=======
-from typing import Literal
-import re
-
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
 
 
 class RegistrationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    name: str = Field(min_length=1, max_length=100)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=72)
+    password: str = Field(min_length=12, max_length=72)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Full name is required")
+        return value
 
     @field_validator("password")
     @classmethod
@@ -82,7 +84,6 @@ class AuthStateResponse(UserResponse):
 
 
 class ErrorResponse(BaseModel):
-<<<<<<< HEAD
     detail: str
 
 
@@ -127,10 +128,6 @@ class ProfileResponse(BaseModel):
     is_active: bool
     created_at: datetime
     last_sign_in_at: datetime | None
-=======
-    detail: str
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
-
 
 
 class ResetPasswordRequest(BaseModel):

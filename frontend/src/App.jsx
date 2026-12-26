@@ -37,7 +37,7 @@ export default function App({ onAuthenticated }) {
   const [registered, setRegistered] = useState(new URLSearchParams(window.location.search).get("registered") === "1");
   const [resetComplete, setResetComplete] = useState(new URLSearchParams(window.location.search).get("reset") === "1");
   const [currentUser, setCurrentUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(() => ["dashboard", "security"].includes(pageForPath(window.location.pathname)));
+  const [authLoading, setAuthLoading] = useState(() => ["dashboard", "security", "register"].includes(pageForPath(window.location.pathname)));
   const [sessionNotice, setSessionNotice] = useState("");
   const [workspaceError, setWorkspaceError] = useState("");
 
@@ -63,7 +63,7 @@ export default function App({ onAuthenticated }) {
   }, []);
 
   useEffect(() => {
-    if (page !== "dashboard" && page !== "security") {
+    if (page !== "dashboard" && page !== "security" && page !== "register") {
       setAuthLoading(false);
       return undefined;
     }
@@ -85,6 +85,10 @@ export default function App({ onAuthenticated }) {
       .then((user) => {
         if (!active) return;
         setCurrentUser(user);
+        if (page === "register") {
+          navigate(user.role === "admin" && !user.totp_enabled ? "/settings/security" : "/dashboard", true);
+          return;
+        }
         if (user.role === "admin" && !user.totp_enabled && page !== "security") {
           navigate("/settings/security", true);
         }
@@ -92,6 +96,7 @@ export default function App({ onAuthenticated }) {
       .catch((failure) => {
         if (!active) return;
         if (failure.status === 401) {
+          if (page === "register") return;
           const reason = failure.detail?.reason;
           setSessionNotice(
             reason === "inactivity"
@@ -113,6 +118,8 @@ export default function App({ onAuthenticated }) {
   }, [page]);
 
   if (page === "register") {
+    if (authLoading) return <main className="workspace-loading">Checking sign-in…</main>;
+    if (workspaceError) return <main className="workspace-loading"><p role="alert">{workspaceError}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></main>;
     return (
       <RegisterPage onRegistered={() => navigate("/?registered=1")} />
     );

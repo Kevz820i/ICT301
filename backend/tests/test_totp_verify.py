@@ -10,7 +10,7 @@ from app.security import backup_code_digest, encrypt_totp_secret, matching_totp_
 
 def totp_sign_in(client, monkeypatch, *, return_to="/dashboard"):
     monkeypatch.setattr(settings, "totp_encryption_key", Fernet.generate_key().decode("ascii"))
-    client.post("/auth/register", json={"email": "person@example.com", "password": "Correct horse battery1!"})
+    client.post("/auth/register", json={"name": "Test Person", "email": "person@example.com", "password": "Correct horse battery1!"})
     secret = pyotp.random_base32()
     with client.app.state.testing_session() as db:
         user = db.query(User).filter_by(email="person@example.com").one()

@@ -13,7 +13,7 @@ def enrolled_user(client, monkeypatch, *, role="user"):
     if role == "user":
         client.post(
             "/auth/register",
-            json={"email": "person@example.com", "password": "Correct horse battery1!"},
+            json={"name": "Test Person", "email": "person@example.com", "password": "Correct horse battery1!"},
         )
     else:
         with client.app.state.testing_session() as db:

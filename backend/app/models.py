@@ -14,18 +14,12 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-<<<<<<< HEAD
     name: Mapped[str | None] = mapped_column(String(100))
-=======
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(60), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-<<<<<<< HEAD
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-=======
->>>>>>> 694c9f62445c56fbbb88e5042edc4dc6870c7fe5
     totp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     totp_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
     pending_totp_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
@@ -78,3 +72,25 @@ class LoginAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
     __table_args__ = (Index("ix_login_attempts_key_created", "account_key", "created_at"),)
+
+
+class LoginThrottle(Base):
+    __tablename__ = "login_throttles"
+
+    account_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SecurityAuditLog(Base):
+    __tablename__ = "security_audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class InitialAdministrator(Base):
+    __tablename__ = "initial_administrator"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
