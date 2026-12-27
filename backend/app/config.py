@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     session_cookie_name: str = "ict301_session"
     csrf_cookie_name: str = "ict301_csrf"
     totp_encryption_key: str | None = None
+    knowledge_base_provider: Literal["local", "aws"] = "local"
+    knowledge_base_storage_dir: Path = Path(".local-data/knowledge-base")
+    knowledge_base_aws_region: str | None = None
+    knowledge_base_s3_bucket: str | None = None
+    knowledge_base_id: str | None = None
+    knowledge_base_data_source_id: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[2] / ".env",

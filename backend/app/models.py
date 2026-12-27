@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import CheckConstraint, JSON, Boolean, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -101,7 +101,38 @@ class SecurityAuditLog(Base):
     outcome: Mapped[str] = mapped_column(String(16), nullable=False, default="unknown", server_default="unknown")
     reason: Mapped[str | None] = mapped_column(String(64))
     ip_address: Mapped[str | None] = mapped_column(String(45))
+    details: Mapped[dict[str, str | int | None] | None] = mapped_column(JSON)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class KnowledgeDocument(Base):
+    __tablename__ = "knowledge_documents"
+
+    doc_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    publisher: Mapped[str] = mapped_column(String(255), nullable=False)
+    s3_object_key: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    sync_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="WAITING", server_default="WAITING"
+    )
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    provider_job_id: Mapped[str | None] = mapped_column(String(255))
+    failure_detail: Mapped[str | None] = mapped_column(String(512))
+
+    __table_args__ = (
+        CheckConstraint(
+            "file_size_bytes > 0 AND file_size_bytes <= 10000000",
+            name="ck_knowledge_documents_file_size_bytes",
+        ),
+        CheckConstraint(
+            "sync_status IN ('WAITING', 'PROCESSING', 'READY', 'FAILED')",
+            name="ck_knowledge_documents_sync_status",
+        ),
+        Index("ix_knowledge_documents_sync_status", "sync_status"),
+    )
 
 
 class InitialAdministrator(Base):

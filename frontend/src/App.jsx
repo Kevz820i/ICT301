@@ -5,6 +5,7 @@ import SecuritySettingsPage from "./SecuritySettingsPage.jsx";
 import ResetPasswordPage from "./ResetPasswordPage.jsx";
 import EmailCheckPage from "./EmailCheckPage.jsx";
 import URLDomainSenderCheckPage from "./URLDomainSenderCheckPage.jsx";
+import KnowledgeLibraryPage from "./KnowledgeLibraryPage.jsx";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:8000`;
 const secureConnection = window.location.protocol === "https:";
@@ -15,6 +16,7 @@ function pageForPath(pathname) {
   if (pathname === "/settings/security") return "security";
   if (pathname === "/email-check") return "email-check";
   if (pathname === "/url-domain-sender-check") return "url-domain-sender-check";
+  if (pathname === "/admin/knowledge-base") return "knowledge-library";
   if (pathname === "/reset-password") return "reset";
   return "signin";
 }
@@ -41,7 +43,7 @@ export default function App({ onAuthenticated }) {
   const [registered, setRegistered] = useState(new URLSearchParams(window.location.search).get("registered") === "1");
   const [resetComplete, setResetComplete] = useState(new URLSearchParams(window.location.search).get("reset") === "1");
   const [currentUser, setCurrentUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(() => ["dashboard", "security", "email-check", "url-domain-sender-check", "register"].includes(pageForPath(window.location.pathname)));
+  const [authLoading, setAuthLoading] = useState(() => ["dashboard", "security", "email-check", "url-domain-sender-check", "knowledge-library", "register"].includes(pageForPath(window.location.pathname)));
   const [sessionNotice, setSessionNotice] = useState("");
   const [workspaceError, setWorkspaceError] = useState("");
 
@@ -51,7 +53,7 @@ export default function App({ onAuthenticated }) {
     window.history[replace ? "replaceState" : "pushState"]({}, "", destination);
     const nextPage = pageForPath(url.pathname);
     setPage(nextPage);
-    if (["dashboard", "security", "email-check", "url-domain-sender-check", "register"].includes(nextPage)) setAuthLoading(true);
+    if (["dashboard", "security", "email-check", "url-domain-sender-check", "knowledge-library", "register"].includes(nextPage)) setAuthLoading(true);
     setRegistered(url.searchParams.get("registered") === "1");
     setResetComplete(url.searchParams.get("reset") === "1");
     setWorkspaceError("");
@@ -69,7 +71,7 @@ export default function App({ onAuthenticated }) {
   }, []);
 
   useEffect(() => {
-    if (page !== "dashboard" && page !== "security" && page !== "email-check" && page !== "url-domain-sender-check" && page !== "register") {
+    if (page !== "dashboard" && page !== "security" && page !== "email-check" && page !== "url-domain-sender-check" && page !== "knowledge-library" && page !== "register") {
       setAuthLoading(false);
       return undefined;
     }
@@ -238,12 +240,20 @@ export default function App({ onAuthenticated }) {
     navigate(`/?next=${encodeURIComponent("/url-domain-sender-check")}`);
   }
 
-  if (page === "dashboard" || page === "security" || page === "email-check" || page === "url-domain-sender-check") {
+  if (page === "dashboard" || page === "security" || page === "email-check" || page === "url-domain-sender-check" || page === "knowledge-library") {
     if (authLoading) return <main className="workspace-loading" role="status">Checking your session…</main>;
     if (workspaceError && !currentUser) {
       return <main className="workspace-loading"><p role="alert">{workspaceError}</p><button className="back-button" onClick={() => navigate("/")}>Sign in</button></main>;
     }
     if (!currentUser) return null;
+    if (page === "knowledge-library" && currentUser.role !== "admin") {
+      return (
+        <main className="workspace-loading">
+          <p role="alert">Administrator access is required to use the knowledge library.</p>
+          <button className="back-button" type="button" onClick={() => navigate("/dashboard")}>Return to dashboard</button>
+        </main>
+      );
+    }
     if (page === "dashboard") {
       return (
         <DashboardPage
@@ -251,6 +261,7 @@ export default function App({ onAuthenticated }) {
           onOpenSecurity={() => navigate("/settings/security")}
           onOpenEmailCheck={() => navigate("/email-check")}
           onOpenURLDomainSenderCheck={() => navigate("/url-domain-sender-check")}
+          onOpenKnowledgeLibrary={() => navigate("/admin/knowledge-base")}
           onSignOut={signOut}
           error={workspaceError}
         />
@@ -273,6 +284,15 @@ export default function App({ onAuthenticated }) {
           onBack={() => navigate("/dashboard")}
           onSignOut={signOut}
           onSessionExpired={handleURLDomainSenderSessionExpiry}
+        />
+      );
+    }
+    if (page === "knowledge-library") {
+      return (
+        <KnowledgeLibraryPage
+          user={currentUser}
+          onBack={() => navigate("/dashboard")}
+          onSignOut={signOut}
         />
       );
     }

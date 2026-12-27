@@ -604,3 +604,51 @@ describe("URL, domain, and sender check", () => {
     expect(screen.queryByText(senderAddress)).not.toBeInTheDocument();
   });
 });
+
+describe("administrator knowledge library route", () => {
+  it("shows the library entry to administrators and opens the protected route", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/dashboard");
+    const admin = {
+      id: 2,
+      email: "admin@example.com",
+      role: "admin",
+      is_active: true,
+      totp_enabled: true,
+    };
+    const fetchMock = vi.fn((url) => {
+      if (url.endsWith("/auth/me")) return Promise.resolve({ ok: true, json: async () => admin });
+      if (url.endsWith("/admin/knowledge-base/documents")) {
+        return Promise.resolve({ ok: true, json: async () => ({ items: [] }) });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /manage knowledge library/i }));
+    expect(await screen.findByRole("heading", { name: "Knowledge library" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/admin/knowledge-base");
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/admin/knowledge-base/documents"))).toBe(true);
+  });
+
+  it("refuses direct access for standard users without requesting library data", async () => {
+    window.history.replaceState({}, "", "/admin/knowledge-base");
+    const standardUser = {
+      id: 1,
+      email: "person@example.com",
+      role: "user",
+      is_active: true,
+      totp_enabled: false,
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => standardUser,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Administrator access is required");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

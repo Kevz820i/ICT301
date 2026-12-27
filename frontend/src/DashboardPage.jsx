@@ -1,4 +1,4 @@
-export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, onOpenURLDomainSenderCheck, onSignOut, error }) {
+export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, onOpenURLDomainSenderCheck, onOpenKnowledgeLibrary, onSignOut, error }) {
   return (
     <main className="workspace-shell">
       <header className="workspace-header">
@@ -43,6 +43,19 @@ export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, 
           </span>
           <span className="row-arrow" aria-hidden="true">↗</span>
         </button>
+
+        {user.role === "admin" && (
+          <>
+            <div className="workspace-section-heading"><h2>Administration</h2><span>03</span></div>
+            <button className="workspace-row" type="button" onClick={onOpenKnowledgeLibrary}>
+              <span>
+                <strong>Manage knowledge library</strong>
+                <small>Curate public cybersecurity guidance</small>
+              </span>
+              <span className="row-arrow" aria-hidden="true">↗</span>
+            </button>
+          </>
+        )}
       </section>
 
       <footer className="workspace-footer">PRIVATE BY DESIGN <span /> ICT301 · 2026</footer>

@@ -15,18 +15,22 @@ def record_security_event(
     user_id: int | None = None,
     target_user_id: int | None = None,
     reason: str | None = None,
-) -> None:
+    details: dict[str, str | int | None] | None = None,
+) -> SecurityAuditLog:
     peer_ip = None
     if request is not None and request.client is not None:
         try:
             peer_ip = str(ip_address(request.client.host))
         except ValueError:
             peer_ip = None
-    db.add(SecurityAuditLog(
+    event = SecurityAuditLog(
         user_id=user_id,
         target_user_id=target_user_id,
         event_type=event_type,
         outcome=outcome,
         reason=reason,
         ip_address=peer_ip,
-    ))
+        details=details,
+    )
+    db.add(event)
+    return event

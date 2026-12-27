@@ -18,6 +18,8 @@ from app.config import settings
 from app.auth import get_current_session, get_current_user, issue_session, require_csrf, set_session_cookies
 from app.database import get_db
 from app.email_detection import analyze_email, analyze_sender_details, analyze_url_or_domain
+from app.knowledge_base.api import router as knowledge_base_router
+from app.knowledge_base.factory import create_knowledge_base_provider
 from app.models import AuthSession, BackupCode, EmailDetectionResult, LoginAttempt, LoginThrottle, PendingAuthChallenge, User
 from app.rate_limit import allow_auth_request
 from app.schemas import (
@@ -57,6 +59,8 @@ from app.security import (
 
 def create_app() -> FastAPI:
     application = FastAPI(title="ICT301 Authentication API")
+    application.state.knowledge_base_provider = create_knowledge_base_provider(settings)
+    application.include_router(knowledge_base_router)
 
     @application.exception_handler(RequestValidationError)
     def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
