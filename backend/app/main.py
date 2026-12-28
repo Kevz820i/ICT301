@@ -20,6 +20,17 @@ from app.database import get_db
 from app.email_detection import analyze_email, analyze_sender_details, analyze_url_or_domain
 from app.knowledge_base.api import router as knowledge_base_router
 from app.knowledge_base.factory import create_knowledge_base_provider
+from app.learning_centre.api import router as learning_centre_router
+from app.learning_centre.admin_api import router as learning_centre_admin_router
+from app.quizzes.api import router as quizzes_router
+from app.quizzes.admin_api import router as quizzes_admin_router
+from app.detection_history import (
+    bounded_address_preview,
+    bounded_sender_preview,
+    bounded_subject_preview,
+    rule_result_metadata,
+)
+from app.history.api import router as history_router
 from app.models import AuthSession, BackupCode, EmailDetectionResult, LoginAttempt, LoginThrottle, PendingAuthChallenge, User
 from app.rate_limit import allow_auth_request
 from app.schemas import (
@@ -61,6 +72,11 @@ def create_app() -> FastAPI:
     application = FastAPI(title="ICT301 Authentication API")
     application.state.knowledge_base_provider = create_knowledge_base_provider(settings)
     application.include_router(knowledge_base_router)
+    application.include_router(learning_centre_router)
+    application.include_router(learning_centre_admin_router)
+    application.include_router(quizzes_router)
+    application.include_router(quizzes_admin_router)
+    application.include_router(history_router)
 
     @application.exception_handler(RequestValidationError)
     def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -113,6 +129,7 @@ def create_app() -> FastAPI:
         db: Session = Depends(get_db),
     ) -> dict[str, object]:
         analysis = analyze_email(payload.email_text)
+        metadata = rule_result_metadata(analysis)
         result = EmailDetectionResult(
             user_id=user.id,
             created_at=datetime.now(timezone.utc),
@@ -121,6 +138,13 @@ def create_app() -> FastAPI:
             risk_level=analysis.risk_level,
             warning_signs=[finding.warning_sign for finding in analysis.findings],
             result_source="rules",
+            subject_preview=bounded_subject_preview(payload.email_text),
+            sender_preview=bounded_sender_preview(payload.email_text),
+            address_preview=None,
+            findings=metadata["findings"],
+            advice=metadata["advice"],
+            sources=metadata["sources"],
+            ai_completed=False,
         )
         db.add(result)
         db.commit()
@@ -156,6 +180,7 @@ def create_app() -> FastAPI:
         else:
             analysis = analyze_url_or_domain(payload.value, payload.input_type)
 
+        metadata = rule_result_metadata(analysis)
         result = EmailDetectionResult(
             user_id=user.id,
             created_at=datetime.now(timezone.utc),
@@ -164,6 +189,16 @@ def create_app() -> FastAPI:
             risk_level=analysis.risk_level,
             warning_signs=[finding.warning_sign for finding in analysis.findings],
             result_source="rules",
+            subject_preview=None,
+            sender_preview=payload.sender_address if isinstance(payload, SenderCheckRequest) else None,
+            address_preview=bounded_address_preview(
+                payload.sender_address if isinstance(payload, SenderCheckRequest) else payload.value,
+                payload.input_type,
+            ),
+            findings=metadata["findings"],
+            advice=metadata["advice"],
+            sources=metadata["sources"],
+            ai_completed=False,
         )
         db.add(result)
         db.commit()

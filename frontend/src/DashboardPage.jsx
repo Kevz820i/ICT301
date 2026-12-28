@@ -1,4 +1,4 @@
-export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, onOpenURLDomainSenderCheck, onOpenKnowledgeLibrary, onSignOut, error }) {
+export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, onOpenURLDomainSenderCheck, onOpenKnowledgeLibrary, onOpenLearningCentre, onOpenLearningEditor, onOpenQuizzes, onOpenQuizEditor, onOpenHistory, onSignOut, error }) {
   return (
     <main className="workspace-shell">
       <header className="workspace-header">
@@ -43,6 +43,29 @@ export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, 
           </span>
           <span className="row-arrow" aria-hidden="true">↗</span>
         </button>
+        <button className="workspace-row" type="button" onClick={onOpenHistory}>
+          <span>
+            <strong>My history</strong>
+            <small>Review your private phishing check history</small>
+          </span>
+          <span className="row-arrow" aria-hidden="true">↗</span>
+        </button>
+
+        <div className="workspace-section-heading"><h2>Learning</h2><span>03</span></div>
+        <button className="workspace-row" type="button" onClick={onOpenLearningCentre}>
+          <span>
+            <strong>Cybersecurity Learning Centre</strong>
+            <small>Read short plain-English lessons</small>
+          </span>
+          <span className="row-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button className="workspace-row" type="button" onClick={onOpenQuizzes}>
+          <span>
+            <strong>Cybersecurity quizzes</strong>
+            <small>Practise with short topic quizzes</small>
+          </span>
+          <span className="row-arrow" aria-hidden="true">↗</span>
+        </button>
 
         {user.role === "admin" && (
           <>
@@ -51,6 +74,20 @@ export default function DashboardPage({ user, onOpenSecurity, onOpenEmailCheck, 
               <span>
                 <strong>Manage knowledge library</strong>
                 <small>Curate public cybersecurity guidance</small>
+              </span>
+              <span className="row-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button className="workspace-row" type="button" onClick={onOpenLearningEditor}>
+              <span>
+                <strong>Manage learning lessons</strong>
+                <small>Create, preview, publish, and update lessons</small>
+              </span>
+              <span className="row-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button className="workspace-row" type="button" onClick={onOpenQuizEditor}>
+              <span>
+                <strong>Manage quizzes</strong>
+                <small>Create, preview, publish, and update quizzes</small>
               </span>
               <span className="row-arrow" aria-hidden="true">↗</span>
             </button>

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import CheckConstraint, JSON, Boolean, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import CheckConstraint, JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -152,5 +152,240 @@ class EmailDetectionResult(Base):
     risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
     warning_signs: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     result_source: Mapped[str] = mapped_column(String(16), nullable=False)
+    subject_preview: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    sender_preview: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    address_preview: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    findings: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True)
+    advice: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sources: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    ai_completed: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="0",
+    )
 
-    __table_args__ = (Index("ix_email_detection_results_user_created_at", "user_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_email_detection_results_user_created_at", "user_id", "created_at"),
+        Index(
+            "ix_email_detection_results_user_risk_created",
+            "user_id",
+            "risk_level",
+            "created_at",
+        ),
+        Index(
+            "ix_email_detection_results_user_type_created",
+            "user_id",
+            "input_type",
+            "created_at",
+        ),
+    )
+
+
+class LessonCategory(Base):
+    __tablename__ = "lesson_categories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class Lesson(Base):
+    __tablename__ = "lessons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    category_id: Mapped[int] = mapped_column(
+        ForeignKey("lesson_categories.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    summary: Mapped[str] = mapped_column(String(500), nullable=False)
+    body_sanitised: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="DRAFT",
+        server_default="DRAFT",
+        index=True,
+    )
+    author_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    reading_time_mins: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('DRAFT', 'PUBLISHED')",
+            name="ck_lessons_status",
+        ),
+        CheckConstraint(
+            "reading_time_mins >= 1",
+            name="ck_lessons_reading_time_mins",
+        ),
+        Index("ix_lessons_category_status", "category_id", "status"),
+    )
+
+
+class LessonRead(Base):
+    __tablename__ = "lesson_reads"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    lesson_id: Mapped[int] = mapped_column(
+        ForeignKey("lessons.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "lesson_id", name="uq_lesson_reads_user_lesson"),
+        Index("ix_lesson_reads_user_lesson", "user_id", "lesson_id"),
+    )
+
+
+class Quiz(Base):
+    __tablename__ = "quizzes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    category_id: Mapped[int] = mapped_column(
+        ForeignKey("lesson_categories.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="DRAFT",
+        server_default="DRAFT",
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("status IN ('DRAFT', 'PUBLISHED')", name="ck_quizzes_status"),
+        Index("ix_quizzes_category_status", "category_id", "status"),
+    )
+
+
+class QuizQuestion(Base):
+    __tablename__ = "quiz_questions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    quiz_id: Mapped[int] = mapped_column(
+        ForeignKey("quizzes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    display_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    question_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    lesson_id: Mapped[int | None] = mapped_column(
+        ForeignKey("lessons.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("quiz_id", "display_order", name="uq_quiz_questions_quiz_order"),
+        CheckConstraint(
+            "question_type IN ('MULTIPLE_CHOICE', 'TRUE_FALSE')",
+            name="ck_quiz_questions_question_type",
+        ),
+        CheckConstraint("display_order >= 1", name="ck_quiz_questions_display_order"),
+    )
+
+
+class QuizOption(Base):
+    __tablename__ = "quiz_options"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    question_id: Mapped[int] = mapped_column(
+        ForeignKey("quiz_questions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    display_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    option_text: Mapped[str] = mapped_column(Text, nullable=False)
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    __table_args__ = (
+        UniqueConstraint("question_id", "display_order", name="uq_quiz_options_question_order"),
+        CheckConstraint("display_order >= 1", name="ck_quiz_options_display_order"),
+    )
+
+
+class QuizAttempt(Base):
+    __tablename__ = "quiz_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    quiz_id: Mapped[int] = mapped_column(
+        ForeignKey("quizzes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("score >= 0", name="ck_quiz_attempts_score"),
+        CheckConstraint("total >= 1", name="ck_quiz_attempts_total"),
+        CheckConstraint("score <= total", name="ck_quiz_attempts_score_total"),
+        Index("ix_quiz_attempts_user_quiz_submitted", "user_id", "quiz_id", "submitted_at"),
+    )
+
+
+class QuizAttemptAnswer(Base):
+    __tablename__ = "quiz_attempt_answers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(
+        ForeignKey("quiz_attempts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    question_id: Mapped[int | None] = mapped_column(
+        ForeignKey("quiz_questions.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    chosen_option_id: Mapped[int | None] = mapped_column(
+        ForeignKey("quiz_options.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    was_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    question_text_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    options_snapshot: Mapped[list[dict[str, object]]] = mapped_column(JSON, nullable=False)
+    chosen_option_text_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    correct_option_text_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    explanation_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    lesson_id_snapshot: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    lesson_slug_snapshot: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("attempt_id", "question_id", name="uq_quiz_attempt_answers_attempt_question"),
+    )

@@ -47,3 +47,7 @@ The following implementation-level identifiers were removed from PRD prose and s
 ## Implementation decisions retained as outcomes
 
 The PRDs still state user-visible and policy outcomes—such as zero storage of submitted content, a five-core-data-set model, one-time recovery codes, shared daily AI limits, reproducible infrastructure, and retention rules. The project rules should specify how those outcomes are implemented without changing their intended behaviour.
+
+## Detection history privacy previews
+
+For phishing detection history, persist only bounded personal previews: a subject preview cut to 80 characters, the sender address without display name, and a link preview containing only the domain plus a path cut to 80 characters with the query string and fragment removed. The final address preview is limited to 200 characters. These are the only personal text fields stored for history: original email bodies and full submitted URLs are never retained. The bounds make history useful without preserving private message content or URL tokens. PRD-020 will govern deletion and retention policy for these previews and the remaining detection metadata.

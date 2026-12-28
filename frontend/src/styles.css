@@ -1,5 +1,161 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap");
 
+.workspace-brand-button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.learning-centre,
+.learning-admin {
+  max-width: 860px;
+}
+
+.learning-centre h1,
+.learning-admin h1 {
+  margin-top: 8px;
+}
+
+.category-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.category-filter button,
+.lesson-card,
+.admin-lesson-row {
+  font: inherit;
+}
+
+.quiz-page { max-width: 860px; }
+.quiz-list { display: grid; gap: 10px; }
+.quiz-page fieldset { border: 0; padding: 0; }
+.quiz-page legend { margin-bottom: 14px; font-size: 20px; font-weight: 700; }
+.quiz-option { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 8px 0; background: #fff; cursor: pointer; }
+.quiz-controls { display: flex; justify-content: space-between; margin-top: 18px; }
+.quiz-score { font-family: var(--mono); font-size: 24px; color: var(--forest); }
+.quiz-review { display: grid; gap: 12px; margin: 20px 0; }
+.quiz-review section { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: #fff; }
+.review-correct { border-left: 4px solid #5da675 !important; }
+.review-wrong { border-left: 4px solid var(--coral) !important; }
+.quiz-admin { max-width: 860px; }
+.quiz-admin label { display: grid; gap: 7px; margin: 12px 0; }
+.quiz-admin input { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: #fff; }
+.quiz-preview { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 16px 0; background: #fff; }
+.history-page { max-width: 860px; }
+.history-notice { color: #667169; }
+.history-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.history-filters label { display: grid; gap: 6px; }
+.history-filters input,
+.history-filters select { border: 1px solid var(--line); border-radius: 6px; padding: 9px; background: #fff; }
+.history-empty { border: 1px solid var(--line); border-radius: 8px; padding: 20px; background: #fff; }
+.history-empty button { margin-right: 8px; }
+.history-list { display: grid; gap: 8px; padding: 0; list-style: none; }
+.history-list button { display: grid; gap: 4px; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: #fff; text-align: left; cursor: pointer; }
+.history-list span,
+.history-list small { color: #667169; }
+.history-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+
+.category-filter button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.category-filter .filter-active {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: #fff;
+}
+
+.lesson-list {
+  display: grid;
+  gap: 10px;
+}
+
+.lesson-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lesson-card span:first-child {
+  display: grid;
+  gap: 5px;
+}
+
+.lesson-card small {
+  color: #667169;
+}
+
+.lesson-read-tick {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  place-items: center;
+  background: var(--mint);
+  color: var(--forest);
+}
+
+.lesson-meta {
+  color: #667169;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.lesson-body {
+  line-height: 1.75;
+}
+
+.lesson-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.learning-admin label {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+}
+
+.learning-admin input,
+.learning-admin select,
+.learning-admin textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  background: #fff;
+}
+
+.editor-guidance,
+.form-status {
+  color: #667169;
+  font-size: 13px;
+}
+
+.admin-lesson-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+
 :root {
   font-family: "Manrope", "Avenir Next", sans-serif;
   color: #202b26;

@@ -6,6 +6,11 @@ import ResetPasswordPage from "./ResetPasswordPage.jsx";
 import EmailCheckPage from "./EmailCheckPage.jsx";
 import URLDomainSenderCheckPage from "./URLDomainSenderCheckPage.jsx";
 import KnowledgeLibraryPage from "./KnowledgeLibraryPage.jsx";
+import LearningCentrePage from "./LearningCentrePage.jsx";
+import AdminLearningCentrePage from "./AdminLearningCentrePage.jsx";
+import QuizPage from "./QuizPage.jsx";
+import AdminQuizPage from "./AdminQuizPage.jsx";
+import HistoryPage from "./HistoryPage.jsx";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:8000`;
 const secureConnection = window.location.protocol === "https:";
@@ -17,8 +22,47 @@ function pageForPath(pathname) {
   if (pathname === "/email-check") return "email-check";
   if (pathname === "/url-domain-sender-check") return "url-domain-sender-check";
   if (pathname === "/admin/knowledge-base") return "knowledge-library";
+  if (pathname === "/learning-centre") return "learning-centre";
+  if (pathname.startsWith("/learning-centre/lessons/")) return "learning-centre-reader";
+  if (pathname === "/admin/learning-centre/editor" || pathname.startsWith("/admin/learning-centre/editor/")) return "learning-centre-admin";
+  if (pathname === "/quizzes") return "quizzes";
+  if (pathname.startsWith("/quizzes/attempts/")) return "quiz-results";
+  if (pathname.startsWith("/quizzes/")) return "quiz-runner";
+  if (pathname === "/admin/quizzes/editor" || pathname.startsWith("/admin/quizzes/editor/")) return "quiz-admin";
+  if (pathname === "/history") return "history";
+  if (pathname.startsWith("/history/")) return "history-detail";
   if (pathname === "/reset-password") return "reset";
   return "signin";
+}
+
+function lessonIdFromPath(pathname) {
+  const match = pathname.match(/^\/learning-centre\/lessons\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function adminLessonIdFromPath(pathname) {
+  const match = pathname.match(/^\/admin\/learning-centre\/editor\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function quizIdFromPath(pathname) {
+  const match = pathname.match(/^\/quizzes\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function attemptIdFromPath(pathname) {
+  const match = pathname.match(/^\/quizzes\/attempts\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function adminQuizIdFromPath(pathname) {
+  const match = pathname.match(/^\/admin\/quizzes\/editor\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function historyIdFromPath(pathname) {
+  const match = pathname.match(/^\/history\/(\d+)$/);
+  return match ? Number(match[1]) : null;
 }
 
 function requestedPath() {
@@ -43,7 +87,8 @@ export default function App({ onAuthenticated }) {
   const [registered, setRegistered] = useState(new URLSearchParams(window.location.search).get("registered") === "1");
   const [resetComplete, setResetComplete] = useState(new URLSearchParams(window.location.search).get("reset") === "1");
   const [currentUser, setCurrentUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(() => ["dashboard", "security", "email-check", "url-domain-sender-check", "knowledge-library", "register"].includes(pageForPath(window.location.pathname)));
+  const protectedPages = ["dashboard", "security", "email-check", "url-domain-sender-check", "knowledge-library", "learning-centre", "learning-centre-reader", "learning-centre-admin", "quizzes", "quiz-runner", "quiz-results", "quiz-admin", "history", "history-detail", "register"];
+  const [authLoading, setAuthLoading] = useState(() => protectedPages.includes(pageForPath(window.location.pathname)));
   const [sessionNotice, setSessionNotice] = useState("");
   const [workspaceError, setWorkspaceError] = useState("");
 
@@ -53,7 +98,7 @@ export default function App({ onAuthenticated }) {
     window.history[replace ? "replaceState" : "pushState"]({}, "", destination);
     const nextPage = pageForPath(url.pathname);
     setPage(nextPage);
-    if (["dashboard", "security", "email-check", "url-domain-sender-check", "knowledge-library", "register"].includes(nextPage)) setAuthLoading(true);
+    if (protectedPages.includes(nextPage)) setAuthLoading(true);
     setRegistered(url.searchParams.get("registered") === "1");
     setResetComplete(url.searchParams.get("reset") === "1");
     setWorkspaceError("");
@@ -71,7 +116,7 @@ export default function App({ onAuthenticated }) {
   }, []);
 
   useEffect(() => {
-    if (page !== "dashboard" && page !== "security" && page !== "email-check" && page !== "url-domain-sender-check" && page !== "knowledge-library" && page !== "register") {
+    if (!protectedPages.includes(page)) {
       setAuthLoading(false);
       return undefined;
     }
@@ -240,7 +285,7 @@ export default function App({ onAuthenticated }) {
     navigate(`/?next=${encodeURIComponent("/url-domain-sender-check")}`);
   }
 
-  if (page === "dashboard" || page === "security" || page === "email-check" || page === "url-domain-sender-check" || page === "knowledge-library") {
+  if (protectedPages.includes(page) && page !== "register") {
     if (authLoading) return <main className="workspace-loading" role="status">Checking your session…</main>;
     if (workspaceError && !currentUser) {
       return <main className="workspace-loading"><p role="alert">{workspaceError}</p><button className="back-button" onClick={() => navigate("/")}>Sign in</button></main>;
@@ -254,6 +299,22 @@ export default function App({ onAuthenticated }) {
         </main>
       );
     }
+    if (page === "learning-centre-admin" && currentUser.role !== "admin") {
+      return (
+        <main className="workspace-loading">
+          <p role="alert">Administrator access is required to edit lessons.</p>
+          <button className="back-button" type="button" onClick={() => navigate("/dashboard")}>Return to dashboard</button>
+        </main>
+      );
+    }
+    if (page === "quiz-admin" && currentUser.role !== "admin") {
+      return (
+        <main className="workspace-loading">
+          <p role="alert">Administrator access is required to edit quizzes.</p>
+          <button className="back-button" type="button" onClick={() => navigate("/dashboard")}>Return to dashboard</button>
+        </main>
+      );
+    }
     if (page === "dashboard") {
       return (
         <DashboardPage
@@ -262,6 +323,11 @@ export default function App({ onAuthenticated }) {
           onOpenEmailCheck={() => navigate("/email-check")}
           onOpenURLDomainSenderCheck={() => navigate("/url-domain-sender-check")}
           onOpenKnowledgeLibrary={() => navigate("/admin/knowledge-base")}
+          onOpenLearningCentre={() => navigate("/learning-centre")}
+          onOpenLearningEditor={() => navigate("/admin/learning-centre/editor")}
+          onOpenQuizzes={() => navigate("/quizzes")}
+          onOpenQuizEditor={() => navigate("/admin/quizzes/editor")}
+          onOpenHistory={() => navigate("/history")}
           onSignOut={signOut}
           error={workspaceError}
         />
@@ -292,6 +358,65 @@ export default function App({ onAuthenticated }) {
         <KnowledgeLibraryPage
           user={currentUser}
           onBack={() => navigate("/dashboard")}
+          onSignOut={signOut}
+        />
+      );
+    }
+    if (page === "learning-centre" || page === "learning-centre-reader") {
+      return (
+        <LearningCentrePage
+          user={currentUser}
+          lessonId={lessonIdFromPath(window.location.pathname)}
+          onBack={() => navigate("/dashboard")}
+          onOpenLesson={(lessonId) => navigate(lessonId ? `/learning-centre/lessons/${lessonId}` : "/learning-centre")}
+          onSignOut={signOut}
+        />
+      );
+    }
+    if (page === "learning-centre-admin") {
+      return (
+        <AdminLearningCentrePage
+          user={currentUser}
+          lessonId={adminLessonIdFromPath(window.location.pathname)}
+          onBack={() => navigate("/dashboard")}
+          onSignOut={signOut}
+          onOpenEditor={(lessonId) => navigate(`/admin/learning-centre/editor/${lessonId}`)}
+        />
+      );
+    }
+    if (page === "quizzes" || page === "quiz-runner" || page === "quiz-results") {
+      return (
+        <QuizPage
+          user={currentUser}
+          quizId={quizIdFromPath(window.location.pathname)}
+          attemptId={attemptIdFromPath(window.location.pathname)}
+          onBack={() => navigate("/dashboard")}
+          onOpenQuiz={(id) => navigate(`/quizzes/${id}`)}
+          onOpenResults={(attemptId) => navigate(`/quizzes/attempts/${attemptId}`)}
+          onSignOut={signOut}
+        />
+      );
+    }
+    if (page === "quiz-admin") {
+      return (
+        <AdminQuizPage
+          user={currentUser}
+          quizId={adminQuizIdFromPath(window.location.pathname)}
+          onBack={() => navigate("/dashboard")}
+          onSignOut={signOut}
+          onOpenEditor={(id) => navigate(`/admin/quizzes/editor/${id}`)}
+        />
+      );
+    }
+    if (page === "history" || page === "history-detail") {
+      return (
+        <HistoryPage
+          user={currentUser}
+          historyId={historyIdFromPath(window.location.pathname)}
+          onBack={() => navigate("/dashboard")}
+          onOpenDetail={(id) => navigate(id ? `/history/${id}` : "/history")}
+          onOpenEmailCheck={() => navigate("/email-check")}
+          onOpenURLCheck={() => navigate("/url-domain-sender-check")}
           onSignOut={signOut}
         />
       );
