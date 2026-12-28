@@ -12,7 +12,7 @@ from app.models import AuthSession, User
 from app.security import new_opaque_token, token_digest
 
 
-def issue_session(db: Session, user_id: int) -> tuple[str, str]:
+def issue_session(db: Session, user_id: int, *, second_factor_verified: bool = False) -> tuple[str, str]:
     session_token = new_opaque_token()
     csrf_token = new_opaque_token()
     now = datetime.now(timezone.utc)
@@ -22,6 +22,7 @@ def issue_session(db: Session, user_id: int) -> tuple[str, str]:
             user_id=user_id,
             token_hash=token_digest(session_token),
             csrf_token_hash=token_digest(csrf_token),
+            second_factor_verified=second_factor_verified,
             created_at=now,
             last_activity_at=now,
         )
@@ -82,12 +83,19 @@ def get_current_session(request: Request, response: Response, db: Session = Depe
 
 
 def get_current_user(
+    request: Request,
     auth_session: AuthSession = Depends(get_current_session),
     db: Session = Depends(get_db),
 ) -> User:
     user = db.get(User, auth_session.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign-in required")
+    setup_required = user.totp_reenrollment_required or (user.role == "admin" and not user.totp_enabled)
+    setup_routes = {"/auth/me", "/auth/totp/setup", "/auth/totp/confirm"}
+    if setup_required and request.url.path not in setup_routes:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Two-step setup is required")
+    if user.role == "admin" and user.totp_enabled and not auth_session.second_factor_verified:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in again with two-step verification")
     return user
 
 

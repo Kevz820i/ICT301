@@ -129,6 +129,21 @@ The system SHALL let a non-administrator user turn two-step verification off onl
 - **WHEN** a user opens their security settings while two-step verification is enabled
 - **THEN** the system shows the number of unused backup codes and warns when two or fewer remain
 
+### Requirement: Administrator-assisted verification reset
+The system SHALL allow an authenticated administrator who has completed two-step verification to reset another account's verification setup by account email, without requiring PRD-004.
+
+#### Scenario: Administrator resets another account
+- **WHEN** an enrolled administrator resets another account's two-step verification
+- **THEN** the system invalidates its old authenticator setup, backup codes, pending challenges, and active sessions, and records the reset without secrets
+
+#### Scenario: Reset account signs in again
+- **WHEN** a reset account next submits valid credentials
+- **THEN** it must enroll two-step verification again before accessing protected features
+
+#### Scenario: Refuse unauthorised reset
+- **WHEN** a standard user, an administrator without completed two-step verification, or an administrator targeting their own account requests a reset
+- **THEN** the system refuses the request without changing the target account
+
 ### Requirement: Protect authentication secrets and record security events
 The system SHALL protect stored authenticator secrets and backup codes so a copy of stored data cannot be used to sign in, and SHALL record required security events without recording passwords or verification codes.
 

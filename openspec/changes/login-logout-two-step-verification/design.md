@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for motivation and specs/user-auth/spec.md for required behavior. The workspace currently contains the PRD as a combined root-level DOCX but no React or FastAPI implementation or account schema. The design therefore establishes contracts to integrate with PRD-001 account registration, PRD-004 administrator recovery, and PRD-019 security logging.
+See proposal.md for motivation and specs/user-auth/spec.md for required behavior. The design integrates with PRD-001 account registration and PRD-019 security logging. PRD-021 administrator reset is included in this change, independently of optional PRD-004.
 
 ## Goals / Non-Goals
 
@@ -13,7 +13,7 @@ See proposal.md for motivation and specs/user-auth/spec.md for required behavior
 
 **Non-Goals:**
 - Email password reset, social sign-in, SSO, SMS verification, trusted devices, and global sign-out of other devices.
-- Administrator MFA reset workflows and the security-log browsing interface, which belong to PRD-004 and PRD-019.
+- The security-log browsing interface, which belongs to PRD-019, and administrator self-recovery after loss of all verification methods.
 
 ## Decisions
 
@@ -33,6 +33,8 @@ See proposal.md for motivation and specs/user-auth/spec.md for required behavior
 
 8. **Separate authentication event recording from secret handling.** Emit the PRD-002 event types to the PRD-019 security-log boundary after the corresponding operation succeeds or fails. Log account/event identifiers and timestamps only; never log passwords, TOTP values, backup-code values, provisioning URIs, or session tokens. Event-writing failures must not turn a rejected authentication attempt into an accepted one; successful security-sensitive operations should report logging failures for operational monitoring.
 
+9. **Provide administrator-assisted reset.** An authenticated administrator who has completed two-step verification can reset another account using a small in-app action by account email; self-reset is not permitted. Atomically invalidate the target's authenticator setup, backup codes, pending challenges, and active sessions, record the reset without secrets, and require the target to enroll again before accessing protected features. No PRD-004 account-management interface is required.
+
 ## Risks / Trade-offs
 
 - [TOTP encryption key is unavailable or rotated incorrectly] -> Keep it in the deployment secret manager, document backup/rotation, and verify decryption before rollout; never place it in the database.
@@ -40,13 +42,13 @@ See proposal.md for motivation and specs/user-auth/spec.md for required behavior
 - [Clock drift causes legitimate TOTP failures] -> Synchronize server clocks and use only a narrow documented validation window.
 - [Cross-origin cookie configuration weakens CSRF or session protection] -> Prefer same-site deployment, enforce CSRF checks, use explicit CORS origins, and require HTTPS in production.
 - [PRD-001 account/password schema differs from this design] -> Verify registration's bcrypt hash format and account status/role fields before implementing authentication; make any compatibility migration explicit and never migrate by retrieving plaintext passwords.
-- [Mandatory administrator TOTP creates lockout risk] -> Coordinate with the PRD-004 identity-checked reset process and document its operational dependency before enabling administrator enforcement.
+- [Mandatory administrator TOTP creates lockout risk] -> Another enrolled administrator can reset an account after verifying the person's identity. A separate recovery path for loss of every administrator's verification methods remains an operational dependency.
 
 ## Migration Plan
 
 1. Confirm the PRD-001 account schema and bcrypt hash contract; add additive PostgreSQL migrations for TOTP state, hashed backup codes, pending challenges, sessions, attempt tracking, and security-event integration as required.
 2. Configure the TOTP encryption key and HTTPS cookie settings before enabling authentication routes. Deploy API and React sign-in flows together, initially validating user enrollment and session behavior.
-3. Enforce administrator enrollment only when the PRD-004 recovery path is available; preserve the PRD rule that administrators cannot disable TOTP.
+3. Enforce administrator enrollment with the PRD-021 administrator-assisted reset path; preserve the PRD rule that administrators cannot disable TOTP. Document the separate all-administrators-locked-out recovery dependency.
 4. Roll back by disabling the new routes/feature flag and reverting application code while retaining additive tables and encrypted user state. Do not drop session or TOTP data as part of rollback; invalidate sessions only through a deliberate operational action.
 
 ## Open Questions

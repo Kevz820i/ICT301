@@ -1,16 +1,19 @@
 # PRD-004: Administrator User Management
 
+Priority: Nice to have (optional)
+Build order: 15
+
 | Field | Value |
 | :--- | :--- |
 | **Phase & Deliverable** | Phase 1: Secure access for users and administrators |
-| **Release** | MVP |
+| **Release** | Later |
 | **Dependencies** | PRD-002 |
 | **Feature Owner** | TBC |
 | **Reviewer** | TBC |
 | **Status** | Draft for Review |
 
 ## 1. Overview
-Administrator user management provides role-restricted controls to search accounts, activate or deactivate users, promote or demote roles, and securely bootstrap the initial Administrator account.
+Administrator user management provides role-restricted controls to search accounts, activate or deactivate users, and promote or demote roles.
 
 ## 2. Objective
 Give Administrators operational control over user access and platform governance without shipping insecure default credentials.
@@ -27,41 +30,52 @@ Administrator (full access to user directory and account controls). Standard Use
 | ID | Requirement |
 | :--- | :--- |
 | **FR-001** | Provide a paginated user directory (20 per page) searchable by name or email and filterable by role and status. |
-| **FR-002** | Display account metadata (full_name, email, role, status, created_at, last_login_at) without exposing password hashes. |
+| **FR-002** | Display account details including name, email, role, status, account creation date, and last sign-in date without exposing protected passwords. |
 | **FR-003** | Allow Administrators to deactivate or reactivate accounts with confirmation and a mandatory reason. |
-| **FR-004** | Allow Administrators to change a user's role between USER and ADMIN after confirmation. |
+| **FR-004** | Allow Administrators to change a user's role between standard user and administrator after confirmation. |
 | **FR-005** | Prevent Administrators from deactivating themselves, demoting themselves, or removing the last active Administrator. |
-| **FR-006** | Provide a secure, non-public bootstrap mechanism to seed the first Administrator during deployment. |
-| **FR-007** | Log every admin action and refused non-admin access attempt in SECURITY_AUDIT_LOGS. |
+| **FR-006** | Log every administrator action and refused non-administrator access attempt in the security audit history. |
 
 ## 6. Non-Functional Requirements
-Directory searches return within 2 seconds. Every administrative endpoint enforces server-side ADMIN role verification.
+Directory searches return within 2 seconds.
 
 ## 7. User Interface Requirements
-Admin User Management page featuring search bar, role/status filters, paginated table, confirmation modals requiring a reason for status/role changes, and clear feedback banners.
+Administrator account page with search, role and status filters, a paginated account list, confirmation before status or role changes, and clear feedback.
 
 ## 8. Data Requirements
-Reads and updates USERS (role, status); appends actor_id, target_user_id, event_type, outcome, and reason to SECURITY_AUDIT_LOGS.
+Uses account roles and statuses; records the administrator, affected account, event, outcome, and reason in the security audit history.
 
 ## 9. Business Rules
-At least one ACTIVE Administrator must always remain. Deactivating a user blocks future logins immediately.
+At least one active Administrator must always remain. Deactivating a user blocks future sign-ins immediately.
 
 ## 10. Acceptance Criteria
-1. Given an Administrator deactivating a user with a reason, when confirmed, then USERS.status becomes DEACTIVATED and an audit log is recorded.
+1. Given an Administrator deactivating a user with a reason, when confirmed, then the account is marked inactive and an audit record is created.
 2. Given the last active Administrator attempting to demote themselves, when submitted, then the request is refused.
-3. Given a standard USER calling an admin endpoint, when called, then HTTP 403 is returned and logged.
+3. Given a standard user requesting an administrator feature, when access is checked, then access is refused and recorded.
 
 ## 11. Error Handling and Edge Cases
 Handle non-existent user IDs, missing confirmation reasons, self-lockout attempts, and unauthorised role access.
 
 ## 12. In Scope
-Admin user directory, search/filter, activate/deactivate, role management, secure initial admin seeding, and audit logging.
+Administrator account directory, search/filter, activate/deactivate, role management, and audit logging. Secure setup of the first administrator is covered by PRD-002.
 
 ## 13. Out of Scope
 Editing users' names/passwords, permanent account deletion (PRD-020), and bulk CSV user imports.
 
 ## 14. Dependencies
-Requires PRD-002. Unlocks PRD-006, PRD-010, PRD-015, PRD-017, and PRD-019.
+Requires PRD-002.
 
 ## 15. Success Criteria
-Automated tests validate RBAC enforcement, last-admin protection, status updates, and audit log generation.
+Checks validate administrator-only access, last-administrator protection, status updates, and audit records.
+
+## 16. Problem
+Administrators need optional account-management tools to maintain access and platform governance.
+
+## 17. User Journeys
+An administrator finds an account, reviews its status, and confirms a role or access change with a reason.
+
+## 18. Assumptions
+The first administrator is established securely through PRD-002; this optional feature manages later account changes.
+
+## 19. Telemetry
+Record account changes and refused administrator access without recording passwords.

@@ -7,6 +7,20 @@ htmlcov/
 node_modules/
 dist/
 backend/*.db
+.local-data/
+
+# Terraform local state and overrides
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
 
 # Operating system files
 .DS_Store

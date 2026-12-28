@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
 from app.config import settings
-from app.models import AuthSession
+from app.models import AuthSession, SecurityAuditLog
 
 
 def authenticated_client(client):
-    client.post("/auth/register", json={"email": "person@example.com", "password": "Correct horse battery1!"})
+    client.post("/auth/register", json={"name": "Test Person", "email": "person@example.com", "password": "Correct horse battery1!"})
     response = client.post("/auth/login", json={"email": "person@example.com", "password": "Correct horse battery1!"})
     assert response.status_code == 200
     return client.cookies.get(settings.csrf_cookie_name)
@@ -59,6 +59,9 @@ def test_csrf_protected_logout_revokes_session_immediately(client):
     assert client.get("/auth/me").status_code == 401
     with client.app.state.testing_session() as db:
         assert db.query(AuthSession).one().revoked_at is not None
+        events = [entry.event_type for entry in db.query(SecurityAuditLog).all()]
+        assert "sign_in_succeeded" in events
+        assert "sign_out" in events
 
 
 def test_logout_without_csrf_is_rejected(client):

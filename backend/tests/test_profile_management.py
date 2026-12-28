@@ -7,7 +7,7 @@ from app.security import token_digest, verify_password
 
 
 def register_and_login(client, email="person@example.com", password="Correct horse battery1!"):
-    response = client.post("/auth/register", json={"email": email, "password": password})
+    response = client.post("/auth/register", json={"name": "Test Person", "email": email, "password": password})
     assert response.status_code == 201
     login = client.post("/auth/login", json={"email": email, "password": password})
     assert login.status_code == 200
@@ -41,7 +41,7 @@ def test_profile_ownership_returns_403_for_another_user(client):
 
     second = client.post(
         "/auth/register",
-        json={"email": "second@example.com", "password": "Correct horse battery1!"},
+        json={"name": "Second Person", "email": "second@example.com", "password": "Correct horse battery1!"},
     )
     assert second.status_code == 201
     with client.app.state.testing_session() as db:
@@ -63,7 +63,7 @@ def test_profile_ownership_returns_403_for_another_user(client):
 
 def test_profile_rejects_duplicate_email(client):
     csrf = register_and_login(client)
-    client.post("/auth/register", json={"email": "second@example.com", "password": "Correct horse battery1!"})
+    client.post("/auth/register", json={"name": "Second Person", "email": "second@example.com", "password": "Correct horse battery1!"})
 
     response = client.patch(
         "/users/me/profile",

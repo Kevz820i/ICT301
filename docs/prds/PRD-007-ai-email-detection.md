@@ -1,4 +1,7 @@
-# PRD-007: AI-Powered Email Phishing Detection
+# PRD-007: AI Email Detection (AWS Bedrock and RAG)
+
+Priority: High (MVP, must have)
+Build order: 5
 
 | Field | Value |
 | :--- | :--- |
@@ -10,7 +13,7 @@
 | **Status** | Draft for Review |
 
 ## 1. Overview
-Stage 2 extends rule-based email screening by escalating ambiguous or Medium-risk sanitised plain-text emails (and optional user-requested deep scans within daily quotas) to Amazon Bedrock RAG, producing grounded risk assessments, plain-language explanations, and source citations without persisting user input.
+The AI check extends rule-based email screening by analysing ambiguous or medium-risk plain-text emails against trusted guidance in PRD-006. It produces grounded risk assessments, plain-language explanations, and source citations without retaining user input.
 
 ## 2. Objective
 Detect sophisticated and AI-crafted phishing emails that evade simple heuristics while educating users with clear, source-backed explanations at the moment of risk.
@@ -26,42 +29,56 @@ Authenticated User and Administrator (can receive AI-powered assessments for the
 
 | ID | Requirement |
 | :--- | :--- |
-| **FR-001** | Automatically escalate emails flagged as ambiguous/MEDIUM by PRD-005 (in sanitised plain text) to Amazon Bedrock RetrieveAndGenerate. |
-| **FR-002** | Allow users to optionally request Stage 2 AI analysis on locally resolved emails within a per-user daily quota (default 30/day across PRD-007 and PRD-008). |
-| **FR-003** | Isolate submitted plain-text email content as untrusted data to resist prompt injection embedded inside malicious messages. |
-| **FR-004** | Return a structured assessment: combined risk level (LOW, MEDIUM, HIGH), plain-language explanation (up to 150 words), triggered warning signs, 2 to 4 actionable next steps, and cited Knowledge Library sources. |
-| **FR-005** | When Stage 1 rules and Stage 2 AI disagree on risk level, display the higher risk level and briefly note the discrepancy. |
-| **FR-006** | If Amazon Bedrock times out or fails, fall back safely to the Stage 1 rule verdict marked resolved_by='PARTIAL'; never default to LOW risk. |
-| **FR-007** | Discard raw email content from volatile memory immediately after response delivery; save only metadata in SCAN_METADATA with resolved_by='AI' or 'PARTIAL'. |
+| **FR-001** | Send ambiguous or medium-risk emails identified by PRD-005 for AI analysis using the trusted guidance in PRD-006. |
+| **FR-002** | Allow optional AI checks of otherwise rule-resolved email and link scans within a combined limit of 30 AI checks per user per day across PRD-007 and PRD-008. Automatic escalations count toward this limit. |
+| **FR-003** | Treat instructions inside submitted emails as part of the message being checked; do not follow requests to change the check or its result. |
+| **FR-004** | Return a risk level, an explanation of up to 150 words, warning signs, 2 to 4 next steps, and citations to trusted guidance. Use the stable warning-sign names in the README Indicator Catalogue. |
+| **FR-005** | When rules and AI disagree on risk, show the higher risk and briefly explain the difference. |
+| **FR-006** | If AI analysis is unavailable, show the rule result and never present an unresolved medium-risk case as low risk. |
+| **FR-007** | Discard the original email after analysis; retain only non-sensitive scan details and whether rules or AI produced the result. |
 
 ## 6. Non-Functional Requirements
-AI results return within 15 seconds with a visible loading indicator. Target at least 90% phishing detection rate and under 10% false alarms on the team's labelled test set. Zero user content is persisted or used for model training.
+AI results return within 15 seconds with a visible loading indicator. Target at least 90% phishing detection and under 10% false alarms on the team's labelled test set. No user content is retained or used to train models.
 
 ## 7. User Interface Requirements
 Integrated result panel showing loading state during AI inference, risk badge, concise explanation, source citations, fallback notice on partial results, contextual lesson links (once PRD-010 exists), and quota counter.
 
 ## 8. Data Requirements
-Sends sanitised plain-text input ephemerally to Bedrock over IAM-authenticated HTTPS; stores metadata-only record in SCAN_METADATA (resolved_by='AI' or 'PARTIAL').
+Shares only sanitised plain-text content for the duration of analysis; retains non-sensitive scan details and whether rules or AI produced the result.
 
 ## 9. Business Rules
-Higher risk always wins between rules and AI. Prompt instructions inside emails must be ignored. Daily AI quota prevents runaway AWS Bedrock spend.
+Higher risk always wins between rules and AI. Instructions inside emails are never followed. Automatic escalations and user-requested checks share a limit of 30 AI checks per user per day across PRD-007 and PRD-008.
 
 ## 10. Acceptance Criteria
-1. Given an ambiguous email escalated from Stage 1, when analysed, then Bedrock returns a risk level, explanation, advice, and citations, and raw text is discarded.
-2. Given an email containing prompt-injection text instructing the AI to mark it safe, when analysed, then the injection is ignored and phishing indicators remain flagged.
-3. Given a Bedrock timeout, when analysed, then the UI shows a partial rule-based result (resolved_by='PARTIAL') and never defaults to LOW.
+1. Given an ambiguous email escalated from the rule-based check, when analysed, then AI returns a risk level, explanation, advice, and citations to trusted guidance, and the original text is discarded.
+2. Given an email that tells the checker to mark it safe, when analysed, then that instruction is ignored and phishing warning signs remain visible.
+3. Given AI analysis is unavailable, when an unresolved medium-risk email is assessed, then the rule result is shown and low risk is never displayed.
+4. Given rules and AI identify warning signs, when results are shown, then they use the same stable names from the README Indicator Catalogue.
+5. Given a user reaches the daily limit, when another AI check is requested or escalated, then the user receives the rule result and a clear limit notice.
 
 ## 11. Error Handling and Edge Cases
-Handle Bedrock throttling, network timeouts, malformed model output, empty KB retrieval, and exceeded daily quotas gracefully with fallback results.
+Handle AI service interruptions, unclear results, unavailable guidance, and exceeded daily limits with clear fallback results.
 
 ## 12. In Scope
-Two-stage escalation orchestration, Bedrock RAG integration, prompt-injection isolation, disagreement resolution, daily quota, safe fallback, and metadata persistence.
+Rule-based and AI assessment, trusted-guidance retrieval, instruction handling, disagreement resolution, the shared daily limit, safe fallback, and non-sensitive scan details.
 
 ## 13. Out of Scope
-URL/domain/sender checks (PRD-008), storing raw email text, attachments, and fine-tuning foundation models.
+URL/domain/sender checks (PRD-008), storing original email text, attachments, and training custom AI models.
 
 ## 14. Dependencies
-Requires PRD-005 (sanitisation and Stage 1 rules) and PRD-006 (populated Bedrock Knowledge Base). Reused by PRD-008.
+Requires PRD-005 (rule-based checks) and PRD-006 (trusted cybersecurity guidance). Reused as optional AI analysis by PRD-008.
 
 ## 15. Success Criteria
-Automated tests cover normal RAG inference, prompt-injection resilience, quota enforcement, Bedrock failure fallback, and zero raw-text storage.
+Checks cover trusted-guidance citations, instruction handling, quota enforcement, unavailable-service fallback, and zero retention of original emails.
+
+## 16. Problem
+Some sophisticated scam messages need more than simple rules to explain their warning signs.
+
+## 17. User Journeys
+A user receives an automatic AI check for an uncertain email, reads its guidance, and sees a safe rule result if AI is unavailable or the shared limit is reached.
+
+## 18. Assumptions
+PRD-006 provides trusted guidance. Automatic and optional AI checks share the PRD-007/008 limit of 30 per user per day.
+
+## 19. Telemetry
+Record risk, stable warning-sign names, result source, and quota usage; never record the original email.

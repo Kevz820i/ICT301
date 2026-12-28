@@ -1,16 +1,19 @@
 # PRD-019: Security Audit Logs
 
+Priority: High (MVP, must have)
+Build order: 13
+
 | Field | Value |
 | :--- | :--- |
 | **Phase & Deliverable** | Phase 6: Security, auditing, and privacy |
-| **Release** | Later |
-| **Dependencies** | PRD-004 |
+| **Release** | MVP |
+| **Dependencies** | PRD-002 |
 | **Feature Owner** | TBC |
 | **Reviewer** | TBC |
 | **Status** | Draft for Review |
 
 ## 1. Overview
-Security event recording begins in PRD-001 using the append-only SECURITY_AUDIT_LOGS table. This PRD delivers the Administrator-facing read-only interface to search, filter, and inspect security and administrative events for incident investigation and governance.
+Security event recording begins in PRD-001. This PRD delivers the administrator-facing read-only view to search, filter, and inspect security and administrative events for incident investigation and governance.
 
 ## 2. Objective
 Give Administrators transparent, tamper-resistant visibility into authentication anomalies, role changes, library updates, and refused access attempts.
@@ -26,41 +29,53 @@ Administrator (read-only search and inspection of audit logs). Standard User and
 
 | ID | Requirement |
 | :--- | :--- |
-| **FR-001** | Provide Administrators with a paginated read-only log viewer (50 rows per page, newest first) filterable by date range, event_type, outcome (SUCCESS/FAILURE), and actor/target user. |
-| **FR-002** | Display events recorded across the platform: registration, login success/failure, lockouts, logout, profile/password changes, account activation/deactivation, role changes, knowledge library updates, report exports, refused admin access, and data/account deletions. |
-| **FR-003** | Show log_id, created_at, event_type, actor_id, target_user_id, outcome, reason, and ip_address in the detail view. |
-| **FR-004** | Enforce append-only integrity: provide zero UI or API endpoints to edit or delete individual log rows. |
-| **FR-005** | Guarantee passwords, JWTs, and submitted email/URL content are never written to SECURITY_AUDIT_LOGS. |
-| **FR-006** | Enforce automated 12-month retention cleanup for aged audit logs and refuse all non-admin access. |
+| **FR-001** | Provide Administrators with a paginated, read-only log view (50 rows per page, newest first) filterable by date range, event type, outcome, and actor or affected user. |
+| **FR-002** | Display registration, sign-in, lockout, sign-out, profile/password changes, account and role changes, knowledge library updates, report exports, refused administrator access, and data/account deletions. |
+| **FR-003** | Show event date, event type, actor, affected user, outcome, reason, and IP address in the detail view. |
+| **FR-004** | Keep audit records append-only; do not allow individual records to be changed or deleted through the platform. |
+| **FR-005** | Never record passwords, session details, or submitted email/link content. |
+| **FR-006** | Follow the single 12-month privacy retention process described in PRD-020, and refuse all non-administrator access. |
 
 ## 6. Non-Functional Requirements
-Log queries return within 2 seconds; append-only immutability at the application layer; strict exclusion of secrets and PII payloads.
+Log searches return within 2 seconds. Records cannot be changed through the platform and must exclude secrets and submitted content.
 
 ## 7. User Interface Requirements
-Admin Audit Logs page with multi-filter bar, paginated table, outcome status badges, and slide-over event detail inspector.
+Admin Audit Logs page with filters, a paginated event list, and a selectable event-detail view.
 
 ## 8. Data Requirements
-Reads SECURITY_AUDIT_LOGS (log_id, actor_id, target_user_id, event_type, outcome, reason, ip_address, created_at) joined with USERS for display labels.
+Shows event date, type, actor, affected user, outcome, reason, and IP address with readable account labels.
 
 ## 9. Business Rules
-Logs cannot be edited or manually deleted via the web app. When a user deletes their account (PRD-020), historical audit rows remain with personal identifiers anonymised.
+Logs cannot be edited or manually deleted through the platform. When a user deletes their account (PRD-020), historical audit records remain with personal identifiers anonymised. Refer to PRD-020 for retention and IP anonymisation.
 
 ## 10. Acceptance Criteria
-1. Given recorded login failures and role changes, when an Administrator filters by event_type='ROLE_CHANGE', then only matching entries appear newest-first.
-2. Given any audit log record inspected, then no password hash, token, or raw scan content appears.
-3. Given a standard USER calling the audit log endpoint, then HTTP 403 is returned.
+1. Given recorded login failures and role changes, when an Administrator filters by event type, then only matching entries appear newest-first.
+2. Given any audit record inspected, then no password, session detail, or raw scan content appears.
+3. Given a standard user requesting the audit log view, then access is refused.
 
 ## 11. Error Handling and Edge Cases
-Handle invalid filter parameters, empty search results, and unauthorised access cleanly.
+Handle invalid filters, empty search results, and unauthorised access clearly.
 
 ## 12. In Scope
-Admin read-only audit log viewer, multi-criteria filtering, detail inspector, immutability enforcement, and 12-month retention.
+Administrator read-only audit log view, filters, detail view, immutable records, and the retention policy described in PRD-020.
 
 ## 13. Out of Scope
-Real-time SIEM alerting, logging routine read-only page views, and manual log editing.
+Real-time security alerts, recording routine page views, and manual log editing.
 
 ## 14. Dependencies
-Requires PRD-004 (Administrator role). Populated incrementally from PRD-001 onward.
+Requires PRD-002 (administrator access). Audit records are populated incrementally from PRD-001 onward.
 
 ## 15. Success Criteria
-Automated tests verify filtering, absence of edit/delete endpoints, secret exclusion, and strict admin RBAC.
+Checks verify filtering, record immutability, secret exclusion, and administrator-only access.
+
+## 16. Problem
+Administrators need a trustworthy record of important account and platform events.
+
+## 17. User Journeys
+An administrator filters events, inspects a record, and investigates an access or account change.
+
+## 18. Assumptions
+PRD-001 begins audit recording. PRD-020 owns the single retention and IP anonymisation process.
+
+## 19. Telemetry
+Record audit-view searches without recording the searcher's private account details or scan content.

@@ -27,6 +27,8 @@ export default function SecuritySettingsPage({ user, onBack, onSignOut, onRefres
   const [showDisable, setShowDisable] = useState(false);
   const [password, setPassword] = useState("");
   const [disableCode, setDisableCode] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
+  const [confirmReset, setConfirmReset] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,6 +98,27 @@ export default function SecuritySettingsPage({ user, onBack, onSignOut, onRefres
     }
   }
 
+  async function resetUserVerification(event) {
+    event.preventDefault();
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await postAuth("/auth/totp/admin-reset", { email: resetEmail.trim() });
+      setResetEmail("");
+      setConfirmReset(false);
+      setNotice("The account must set up two-step verification again at its next sign-in.");
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="workspace-shell">
       <header className="workspace-header">
@@ -110,7 +133,8 @@ export default function SecuritySettingsPage({ user, onBack, onSignOut, onRefres
       </header>
 
       <section className="workspace-content" aria-labelledby="security-title">
-        <button className="text-button" type="button" onClick={onBack}>← Dashboard</button>
+        {!user.totp_reenrollment_required && !(user.role === "admin" && !user.totp_enabled) &&
+          <button className="text-button" type="button" onClick={onBack}>← Dashboard</button>}
         <p className="form-kicker">ACCOUNT</p>
         <h1 id="security-title">Security settings</h1>
         <p className="workspace-lede">Manage your authenticator app and account recovery codes.</p>
@@ -122,6 +146,7 @@ export default function SecuritySettingsPage({ user, onBack, onSignOut, onRefres
 
         {!user.totp_enabled && !setup && (
           <div className="security-panel">
+            {user.totp_reenrollment_required && <p>Two-step verification was reset. Set it up again to continue.</p>}
             <p>Add a six-digit code from an authenticator app whenever you sign in.</p>
             <button className="submit-button compact-button" type="button" disabled={busy} onClick={startSetup}>
               <span>{busy ? "Preparing setup…" : "Set up authenticator"}</span><span className="button-arrow" aria-hidden="true">↗</span>
@@ -192,6 +217,22 @@ export default function SecuritySettingsPage({ user, onBack, onSignOut, onRefres
               <button className="text-button" type="button" onClick={() => setBackupCodes(null)}>Hide codes</button>
             </div>
             <ol className="backup-code-grid">{backupCodes.map((backupCode) => <li key={backupCode}><code>{backupCode}</code></li>)}</ol>
+          </div>
+        )}
+
+        {user.role === "admin" && user.totp_enabled && (
+          <div className="security-panel">
+            <h2>Reset another account’s verification</h2>
+            <p>Confirm the person’s identity before resetting their verification. They will be signed out and must set it up again.</p>
+            <form onSubmit={resetUserVerification}>
+              <label htmlFor="reset-account-email">Account email</label>
+              <input id="reset-account-email" type="email" required value={resetEmail}
+                onChange={(event) => { setResetEmail(event.target.value); setConfirmReset(false); }} />
+              {confirmReset && <p>Confirm the reset for {resetEmail}.</p>}
+              <button className="danger-button" type="submit" disabled={busy}>
+                {busy ? "Resetting…" : confirmReset ? "Confirm reset" : "Reset verification"}
+              </button>
+            </form>
           </div>
         )}
       </section>

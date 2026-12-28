@@ -1,67 +1,85 @@
 # PRD-006: Cybersecurity Knowledge Base Management
 
+Priority: High (MVP, must have)
+Build order: 4
+
 | Field | Value |
 | :--- | :--- |
 | **Phase & Deliverable** | Phase 2: Zero-storage rule-based and AI-powered detection |
 | **Release** | MVP |
-| **Dependencies** | PRD-004 |
+| **Dependencies** | PRD-002 |
 | **Feature Owner** | TBC |
 | **Reviewer** | TBC |
 | **Status** | Draft for Review |
 
 ## 1. Overview
-This feature allows Administrators to upload vetted, public cybersecurity advisories and phishing guides to Amazon S3 and trigger ingestion into the Amazon Bedrock Knowledge Base, tracking document metadata and sync status in PostgreSQL.
+This feature allows administrators to add vetted, public cybersecurity advisories and phishing guides to the shared knowledge base used by PRD-007 and PRD-013. Content must be organised into useful passages so AI can find relevant guidance. The supporting environment must be reproducible from project-maintained setup definitions.
 
 ## 2. Objective
 Ground generative AI phishing explanations in curated, authoritative cybersecurity guidance rather than unverified model memory, reducing hallucinations.
 
 ## 3. User Roles
-Administrator (upload, trigger ingestion, view status, and remove documents). Standard User and Visitor (strictly refused).
+Administrator (add approved documents, request that they be prepared for AI use, check readiness, and remove them). Standard User and Visitor (strictly refused).
 
 ## 4. User Stories
-1. As an administrator, I want to upload trusted phishing guidance documents and trigger knowledge base indexing so that AI explanations stay current and accurate.
-2. As an administrator, I want to see ingestion status and clear error messages if a document fails processing so that I can fix or remove it.
+1. As an administrator, I want to add trusted phishing guidance so that AI explanations stay current and accurate.
+2. As an administrator, I want to see whether a document is ready for AI use and receive clear error messages if it cannot be prepared so that I can fix or remove it.
 
 ## 5. Functional Requirements
 
 | ID | Requirement |
 | :--- | :--- |
-| **FR-001** | Display a table of knowledge documents showing title, publisher, uploader, file size, sync_status, and upload timestamp. |
-| **FR-002** | Allow Administrators to upload approved formats (PDF, DOCX, TXT, HTML) up to 10 MB with required title and publisher fields. |
+| **FR-001** | Display a list of knowledge documents showing title, publisher, uploader, file size, status, and upload date. |
+| **FR-002** | Allow Administrators to upload approved guidance documents up to 10 MB with required title and publisher details. |
 | **FR-003** | Reject unsupported formats, empty files, oversized files (>10 MB), and duplicate uploads with clear feedback. |
-| **FR-004** | Store uploaded files in Amazon S3, record metadata in KNOWLEDGE_DOCUMENTS, and trigger Amazon Bedrock KB ingestion. |
-| **FR-005** | Track and display sync_status transitions (WAITING, PROCESSING, READY, FAILED) with plain-language failure details and retry/remove actions. |
-| **FR-006** | Allow Administrators to remove documents after confirmation, deleting from S3/metadata and re-syncing Bedrock KB. |
-| **FR-007** | Log all uploads, ingestion triggers, and removals in SECURITY_AUDIT_LOGS. |
+| **FR-004** | Store approved guidance and its descriptive details in the shared knowledge base, and make them available to PRD-007 and PRD-013. |
+| **FR-005** | Show whether a document is ready for AI use and clear failure details, with retry and removal actions. |
+| **FR-006** | Allow Administrators to remove documents after confirmation and update the shared knowledge base. |
+| **FR-007** | Record uploads, processing requests, and removals in the security audit history. |
+| **FR-008** | Ensure the supporting environment can be set up and removed from project-maintained definitions without manual setup. Protect access and keep sensitive setup details out of public project files. |
 
 ## 6. Non-Functional Requirements
-Enforce least-privilege IAM access to S3 and Bedrock. Treat uploaded documents strictly as reference data. Only non-sensitive public documents are permitted.
+Restrict access to the minimum needed. Treat uploaded documents strictly as reference material. Only non-sensitive public documents are permitted.
 
 ## 7. User Interface Requirements
-Admin Knowledge Library screen with upload modal, file validation feedback, status badges, refresh/sync button, and delete confirmation dialog.
+Administrator Knowledge Library page with document upload, clear validation feedback, readiness information, retry action, and removal confirmation.
 
 ## 8. Data Requirements
-Stores document files in Amazon S3 and metadata in KNOWLEDGE_DOCUMENTS (doc_id, uploaded_by, title, publisher, s3_object_key, file_size_bytes, sync_status, uploaded_at); logs actions to SECURITY_AUDIT_LOGS.
+Stores approved document content and descriptive details; records actions in the security audit history.
 
 ## 9. Business Rules
-Maximum file size is 10 MB. Only public cybersecurity guidance (zero user PII) may be uploaded. Ingestion is triggered deliberately to control cloud costs.
+Maximum file size is 10 MB. Only public cybersecurity guidance (no personal information) may be uploaded. Processing is triggered deliberately to control costs.
 
 ## 10. Acceptance Criteria
-1. Given a valid 2 MB PDF uploaded by an Administrator, when ingestion is triggered, then the file uploads to S3 and sync_status progresses to READY.
-2. Given a 15 MB file or executable upload, when submitted, then it is rejected before reaching S3.
-3. Given a standard USER attempting to access library endpoints, when called, then HTTP 403 is returned.
+1. Given a valid 2 MB guidance document uploaded by an Administrator, when processing is requested, then it becomes available in the shared knowledge base.
+2. Given a 15 MB file or executable upload, when submitted, then it is rejected before storage.
+3. Given a standard user requesting the administrator library, when access is checked, then access is refused.
+4. Given a valid knowledge document, when it is processed, then its content is organised so PRD-007 can find relevant passages.
+5. Given the supporting environment is unavailable, when the project-maintained setup is used, then it is created without manual setup and can later be removed.
 
 ## 11. Error Handling and Edge Cases
-Handle S3 upload errors, Bedrock ingestion failures, network timeouts, and duplicate files with clear status updates and retry controls.
+Handle document storage or preparation failures, service interruptions, and duplicate files with clear updates and retry options.
 
 ## 12. In Scope
-Admin library UI, S3 upload/delete, Bedrock KB ingestion trigger, KNOWLEDGE_DOCUMENTS tracking, and audit logging.
+Administrator library, document storage and removal, preparing guidance for AI use, readiness tracking, and audit history.
 
 ## 13. Out of Scope
-Web scraping, in-app document editing, direct end-user browsing of raw PDFs, and document version history.
+Automated collection of online content, in-app document editing, direct end-user browsing of original documents, and document version history.
 
 ## 14. Dependencies
-Requires PRD-004 and provisioned AWS S3 + Bedrock Knowledge Base sandbox resources. Required by PRD-007 and PRD-013.
+Requires PRD-002 (administrator access). Required by PRD-007 and PRD-013.
 
 ## 15. Success Criteria
-End-to-end test uploads a sample advisory, completes Bedrock KB ingestion to READY, and verifies RBAC blocks non-admins.
+Checks confirm that an administrator can add approved guidance, it becomes available to AI checks, and non-administrators are refused.
+
+## 16. Problem
+AI explanations need trusted, current public guidance rather than unsupported model responses.
+
+## 17. User Journeys
+An administrator adds approved guidance, checks its processing status, and retries or removes it when needed.
+
+## 18. Assumptions
+Only public, non-sensitive guidance is added. PRD-007 and PRD-013 use this shared knowledge base.
+
+## 19. Telemetry
+Record document title, publisher, processing status, and administrator action; never store private user submissions.

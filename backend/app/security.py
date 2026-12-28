@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import io
 import secrets
 from base64 import b64encode
@@ -29,6 +30,16 @@ def new_opaque_token() -> str:
 
 def token_digest(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def login_throttle_digest(email: str) -> str:
+    if not settings.totp_encryption_key:
+        raise RuntimeError("TOTP_ENCRYPTION_KEY is required for login throttling")
+    return hmac.new(
+        settings.totp_encryption_key.encode("ascii"),
+        b"login-throttle:" + email.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
 
 
 def backup_code_digest(code: str) -> str:

@@ -4,6 +4,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.
 const secureConnection = window.location.protocol === "https:";
 
 export default function RegisterPage({ onRegistered }) {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -14,7 +15,7 @@ export default function RegisterPage({ onRegistered }) {
     { label: "At least one uppercase letter", valid: /[A-Z]/.test(password) },
     { label: "At least one number", valid: /[0-9]/.test(password) },
     { label: "At least one special character", valid: /[^A-Za-z0-9\s]/.test(password) },
-    { label: "At least 8 characters", valid: password.length >= 8 },
+    { label: "At least 12 characters", valid: password.length >= 12 },
   ];
   const passwordIsValid = passwordRules.every((rule) => rule.valid);
   const passwordsMatch = password.length > 0 && password === confirmPassword;
@@ -37,7 +38,7 @@ export default function RegisterPage({ onRegistered }) {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ name: name.trim(), email, password }),
       });
       const result = await response.json();
 
@@ -92,6 +93,16 @@ export default function RegisterPage({ onRegistered }) {
           <p className="form-intro">Create an account to continue to the platform.</p>
 
           <form onSubmit={submit}>
+            <label htmlFor="register-name">Full name</label>
+            <input
+              id="register-name"
+              name="name"
+              autoComplete="name"
+              maxLength={100}
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
             <label htmlFor="register-email">Email address</label>
             <input
               id="register-email"
@@ -109,12 +120,12 @@ export default function RegisterPage({ onRegistered }) {
               name="password"
               type="password"
               autoComplete="new-password"
-              minLength={8}
+              minLength={12}
               maxLength={72}
               required
               value={password}
               onChange={(event) => { setPassword(event.target.value); setError(""); }}
-              placeholder="At least 8 characters"
+              placeholder="At least 12 characters"
             />
             <ul className="password-rules" aria-label="Password requirements">
               {passwordRules.map((rule) => (
