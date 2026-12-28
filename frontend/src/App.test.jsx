@@ -4,6 +4,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
 import SecuritySettingsPage from "./SecuritySettingsPage.jsx";
 
+function dashboardPayload(overrides = {}) {
+  return {
+    totals: { total_checks: 0, high_risk_checks: 0, checks_this_month: 0 },
+    risk_by_month: [],
+    recent_checks: [],
+    training: { lessons_read: null, average_quiz_score: null },
+    suggested_next_step: {
+      type: "email_check",
+      title: "Check an email",
+      reason: "Start with a private rule-based email check.",
+      link: "/email-check",
+    },
+    is_new_user: true,
+    ...overrides,
+  };
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -103,12 +120,24 @@ describe("sign-in flow", () => {
   it("clears the verification code after sign-out", async () => {
     const user = userEvent.setup();
     const authState = { id: 1, email: "person@example.com", role: "user", is_active: true, totp_enabled: true };
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "requires_totp" }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => authState })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "signed_out" }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "requires_totp" }) }));
+    vi.stubGlobal("fetch", vi.fn((url) => {
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve({ ok: true, json: async () => ({ status: "requires_totp" }) });
+      }
+      if (url.endsWith("/auth/totp/verify")) {
+        return Promise.resolve({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) });
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve({ ok: true, json: async () => authState });
+      }
+      if (url.endsWith("/dashboard")) {
+        return Promise.resolve({ ok: true, json: async () => dashboardPayload() });
+      }
+      if (url.endsWith("/auth/logout")) {
+        return Promise.resolve({ ok: true, json: async () => ({ status: "signed_out" }) });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    }));
     render(<App />);
     await user.type(screen.getByLabelText("Email address"), "person@example.com");
     await user.type(screen.getByLabelText("Password"), "correct horse battery");
@@ -285,12 +314,26 @@ describe("sign-in flow", () => {
     const user = userEvent.setup();
     document.cookie = "ict301_csrf=test-csrf;path=/";
     const authState = { id: 1, email: "person@example.com", role: "user", is_active: true, totp_enabled: false, backup_codes_remaining: 0 };
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => authState })
-      .mockResolvedValueOnce({ ok: true, json: async () => authState })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "signed_out" }) })
-      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }) });
+    let signedOut = false;
+    const fetchMock = vi.fn((url) => {
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve({ ok: true, json: async () => ({ status: "authenticated", return_to: "/" }) });
+      }
+      if (url.endsWith("/auth/me")) {
+        if (signedOut) {
+          return Promise.resolve({ ok: false, status: 401, json: async () => ({ detail: "Sign-in required" }) });
+        }
+        return Promise.resolve({ ok: true, json: async () => authState });
+      }
+      if (url.endsWith("/dashboard")) {
+        return Promise.resolve({ ok: true, json: async () => dashboardPayload() });
+      }
+      if (url.endsWith("/auth/logout")) {
+        signedOut = true;
+        return Promise.resolve({ ok: true, json: async () => ({ status: "signed_out" }) });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
@@ -303,8 +346,9 @@ describe("sign-in flow", () => {
     await user.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
-    expect(fetchMock.mock.calls[3][0]).toBe("http://localhost:8000/auth/logout");
-    expect(fetchMock.mock.calls[3][1].headers["X-CSRF-Token"]).toBe("test-csrf");
+    const logoutCall = fetchMock.mock.calls.find(([url]) => url.endsWith("/auth/logout"));
+    expect(logoutCall[0]).toBe("http://localhost:8000/auth/logout");
+    expect(logoutCall[1].headers["X-CSRF-Token"]).toBe("test-csrf");
     expect(window.location.pathname).toBe("/");
 
     window.history.pushState({}, "", "/dashboard");
@@ -449,36 +493,53 @@ describe("email phishing check", () => {
       backup_codes_remaining: 0,
     };
     const emailText = "Please enter your password to review account access safely.";
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => authState })
-      .mockResolvedValueOnce({ ok: true, json: async () => authState })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          items: [{
-            id: 5,
-            created_at: "2026-12-26T09:00:00Z",
-            score: 15,
-            risk_level: "Low risk",
-            warning_signs: ["URGENCY_LANGUAGE"],
+    const fetchMock = vi.fn((url) => {
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve({ ok: true, json: async () => authState });
+      }
+      if (url.endsWith("/dashboard")) {
+        return Promise.resolve({ ok: true, json: async () => dashboardPayload() });
+      }
+      if (url.endsWith("/detection/email-checks")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            items: [{
+              id: 5,
+              created_at: "2026-12-26T09:00:00Z",
+              score: 15,
+              risk_level: "Low risk",
+              warning_signs: ["URGENCY_LANGUAGE"],
+              result_source: "rules",
+            }],
+          }),
+        });
+      }
+      if (url.endsWith("/detection/email-check")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            id: 6,
+            created_at: "2026-12-26T09:05:00Z",
+            score: 70,
+            risk_level: "High risk",
+            findings: [{
+              warning_sign: "CREDENTIAL_REQUEST",
+              explanation: "The message asks for a password or authentication code.",
+            }],
             result_source: "rules",
-          }],
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          id: 6,
-          created_at: "2026-12-26T09:05:00Z",
-          score: 70,
-          risk_level: "High risk",
-          findings: [{
-            warning_sign: "CREDENTIAL_REQUEST",
-            explanation: "The message asks for a password or authentication code.",
-          }],
-          result_source: "rules",
-        }),
-      });
+            lesson_links: [{
+              id: 3,
+              title: "A plain-English guide to password managers",
+              slug: "use-a-password-manager",
+              link: "/learning-centre/lessons/3",
+              read: false,
+            }],
+          }),
+        });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
@@ -494,13 +555,18 @@ describe("email phishing check", () => {
     expect(screen.getByText("The message asks for a password or authentication code.")).toBeInTheDocument();
     expect(screen.getByText("Do not click links or reply. Contact the organization using a trusted phone number or website.")).toBeInTheDocument();
     expect(screen.getByText("Automated checks can be wrong. Treat this result as guidance, not a guarantee.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "A plain-English guide to password managers" })).toHaveAttribute(
+      "href",
+      "/learning-centre/lessons/3",
+    );
     expect(screen.getByLabelText("Email message")).toHaveValue("");
     expect(screen.queryByText(emailText)).not.toBeInTheDocument();
     expect(screen.getByText(/Warning signs: CREDENTIAL_REQUEST/)).toBeInTheDocument();
 
-    expect(fetchMock.mock.calls[3][0]).toBe("http://localhost:8000/detection/email-check");
-    expect(fetchMock.mock.calls[3][1].headers["X-CSRF-Token"]).toBe("email-csrf");
-    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ email_text: emailText });
+    const emailCall = fetchMock.mock.calls.find(([url]) => url.endsWith("/detection/email-check"));
+    expect(emailCall[0]).toBe("http://localhost:8000/detection/email-check");
+    expect(emailCall[1].headers["X-CSRF-Token"]).toBe("email-csrf");
+    expect(JSON.parse(emailCall[1].body)).toEqual({ email_text: emailText });
   });
 });
 
@@ -541,6 +607,9 @@ describe("URL, domain, and sender check", () => {
     };
     const fetchMock = vi.fn((url, options = {}) => {
       if (url.endsWith("/auth/me")) return Promise.resolve({ ok: true, json: async () => authState });
+      if (url.endsWith("/dashboard")) {
+        return Promise.resolve({ ok: true, json: async () => dashboardPayload() });
+      }
       if (url.endsWith("/detection/url-domain-sender-check")) {
         const request = JSON.parse(options.body);
         return Promise.resolve({
@@ -618,6 +687,9 @@ describe("administrator knowledge library route", () => {
     };
     const fetchMock = vi.fn((url) => {
       if (url.endsWith("/auth/me")) return Promise.resolve({ ok: true, json: async () => admin });
+      if (url.endsWith("/dashboard")) {
+        return Promise.resolve({ ok: true, json: async () => dashboardPayload() });
+      }
       if (url.endsWith("/admin/knowledge-base/documents")) {
         return Promise.resolve({ ok: true, json: async () => ({ items: [] }) });
       }

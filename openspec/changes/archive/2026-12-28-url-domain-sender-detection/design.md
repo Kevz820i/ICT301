@@ -25,9 +25,9 @@ See proposal.md and specs/url-domain-sender-detection/spec.md for motivation and
 
 4. **Use only catalogue identifiers and shared risk bands.** Findings use the exact Indicator Catalogue names. Reuse PRD-005's scoring structure and 0–29/30–69/70–100 bands, with fixed weights for the new URL/domain/sender categories in the shared rule configuration. Treat the score as a prototype risk indicator, not a probability. When no AI service is available, return the unmodified rule result; a medium result remains medium.
 
-5. **Reuse `EmailDetectionResult` without a migration.** Persist only the existing owner, timestamp, input type (`url`, `domain`, or `sender`), score/risk, warning-sign names, and result-source fields. Do not add raw-value columns or include submitted values in audit details, error messages, or logs. The existing validation error handler omits request inputs from its response.
+5. **Reuse `EmailDetectionResult` with bounded PRD-009 metadata.** Persist owner, timestamp, input type (`url`, `domain`, or `sender`), score/risk, warning-sign names, result source, address preview, findings/advice/sources, and ai_completed. Address preview is domain plus path, with query/fragment removed and path text bounded. Do not persist full URLs or sender details. See [docs/constitution-notes.md](/Users/gurkanwalsingh/Desktop/AI_PHISHING/ICT301/docs/constitution-notes.md).
 
-6. **Keep the new screen behind existing session checks.** Add a dashboard entry and a signed-in page with a type-specific form. Render the inspected value and highlighted pieces as React text nodes, never anchors or HTML. Provide short advice; only attach lesson links if PRD-006 supplies a real lesson destination, avoiding broken links or a second knowledge base.
+6. **Keep the new screen behind existing session checks.** Add a dashboard entry and a signed-in page with a type-specific form. Render the inspected value and highlighted pieces as React text nodes, never anchors or HTML. Add Learn more links to unread/read published PRD-010 lessons using the shared warning-sign → lesson-tag mapping; return no link when no match exists.
 
 ## Risks / Trade-offs
 

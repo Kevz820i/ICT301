@@ -169,6 +169,19 @@ export default function EmailCheckPage({ user, onBack, onSignOut, onSessionExpir
               <p>No configured warning signs were found.</p>
             )}
             <p className="email-advice">{adviceFor(result.risk_level)}</p>
+            {result.lesson_links?.length > 0 && (
+              <div className="email-learn-more">
+                <h3>Learn more</h3>
+                <ul>
+                  {result.lesson_links.map((lesson) => (
+                    <li key={lesson.id}>
+                      <a href={lesson.link}>{lesson.title}</a>
+                      {lesson.read ? " (read)" : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <p className="email-disclaimer">Automated checks can be wrong. Treat this result as guidance, not a guarantee.</p>
             <p className="email-source">Result source: {result.result_source}</p>
           </section>

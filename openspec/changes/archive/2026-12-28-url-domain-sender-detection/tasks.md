@@ -19,3 +19,7 @@
 ## 5. Signed-in check page
 
 - [x] 5.1 Add the dashboard entry and URL/domain/sender page with plain-text inspected values, highlighted findings, advice, and no broken lesson links; verify frontend tests cover submission, result rendering, non-clickable values, clearing client-held values on reset/navigation, and no submitted-value persistence in the API or history.
+
+## 6. Learning-centre lesson links
+
+- [x] 6.1 Add unread/read published PRD-010 “Learn more” links to email and URL/domain/sender result pages using the shared warning-sign → lesson-tag mapping; verify one backend result test and one Vitest result test, and return no link when no lesson matches.

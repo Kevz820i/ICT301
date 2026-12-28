@@ -11,6 +11,7 @@ import AdminLearningCentrePage from "./AdminLearningCentrePage.jsx";
 import QuizPage from "./QuizPage.jsx";
 import AdminQuizPage from "./AdminQuizPage.jsx";
 import HistoryPage from "./HistoryPage.jsx";
+import ProfilePage from "./ProfilePage.jsx";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:8000`;
 const secureConnection = window.location.protocol === "https:";
@@ -18,6 +19,7 @@ const secureConnection = window.location.protocol === "https:";
 function pageForPath(pathname) {
   if (pathname === "/register") return "register";
   if (pathname === "/dashboard") return "dashboard";
+  if (pathname === "/profile") return "profile";
   if (pathname === "/settings/security") return "security";
   if (pathname === "/email-check") return "email-check";
   if (pathname === "/url-domain-sender-check") return "url-domain-sender-check";
@@ -87,7 +89,7 @@ export default function App({ onAuthenticated }) {
   const [registered, setRegistered] = useState(new URLSearchParams(window.location.search).get("registered") === "1");
   const [resetComplete, setResetComplete] = useState(new URLSearchParams(window.location.search).get("reset") === "1");
   const [currentUser, setCurrentUser] = useState(null);
-  const protectedPages = ["dashboard", "security", "email-check", "url-domain-sender-check", "knowledge-library", "learning-centre", "learning-centre-reader", "learning-centre-admin", "quizzes", "quiz-runner", "quiz-results", "quiz-admin", "history", "history-detail", "register"];
+  const protectedPages = ["dashboard", "profile", "security", "email-check", "url-domain-sender-check", "knowledge-library", "learning-centre", "learning-centre-reader", "learning-centre-admin", "quizzes", "quiz-runner", "quiz-results", "quiz-admin", "history", "history-detail", "register"];
   const [authLoading, setAuthLoading] = useState(() => protectedPages.includes(pageForPath(window.location.pathname)));
   const [sessionNotice, setSessionNotice] = useState("");
   const [workspaceError, setWorkspaceError] = useState("");
@@ -320,6 +322,7 @@ export default function App({ onAuthenticated }) {
         <DashboardPage
           user={currentUser}
           onOpenSecurity={() => navigate("/settings/security")}
+          onOpenProfile={() => navigate("/profile")}
           onOpenEmailCheck={() => navigate("/email-check")}
           onOpenURLDomainSenderCheck={() => navigate("/url-domain-sender-check")}
           onOpenKnowledgeLibrary={() => navigate("/admin/knowledge-base")}
@@ -328,8 +331,20 @@ export default function App({ onAuthenticated }) {
           onOpenQuizzes={() => navigate("/quizzes")}
           onOpenQuizEditor={() => navigate("/admin/quizzes/editor")}
           onOpenHistory={() => navigate("/history")}
+          onOpenLesson={(link) => navigate(link)}
+          onOpenQuiz={(link) => navigate(link)}
           onSignOut={signOut}
           error={workspaceError}
+        />
+      );
+    }
+    if (page === "profile") {
+      return (
+        <ProfilePage
+          user={currentUser}
+          onBack={() => navigate("/dashboard")}
+          onOpenSecurity={() => navigate("/settings/security")}
+          onSignOut={signOut}
         />
       );
     }

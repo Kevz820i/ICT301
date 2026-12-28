@@ -1,10 +1,10 @@
-# Spec Delta
+# user-profile Specification
 
 ## Purpose
 
 Lets signed-in users view and update only their own profile and password, while showing security status and preserving secure session behavior.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: View own profile details
 The system SHALL show the signed-in person their own name, email, role, account-created date, and last-sign-in time without showing another person's profile.
@@ -75,3 +75,14 @@ The system SHALL show clear success or error feedback and warn about unsaved cha
 #### Scenario: User leaves with unsaved changes
 - **WHEN** a user attempts to leave while profile or password fields contain unsaved changes
 - **THEN** the page asks the user to confirm before discarding them
+
+### Requirement: Separate password-change experience
+The system SHALL provide a separate Change Password form with live strength feedback and clear success or validation messages.
+
+#### Scenario: Password requirements are shown
+- **WHEN** a user types in the new-password field
+- **THEN** the page shows length, uppercase, lowercase, number, and symbol requirements
+
+#### Scenario: Password mismatch or success is reported
+- **WHEN** confirmation differs or password change succeeds
+- **THEN** the UI reports mismatch validation or a password-changed success status

@@ -58,6 +58,98 @@
 .history-list span,
 .history-list small { color: #667169; }
 .history-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+.dashboard-welcome,
+.dashboard-suggestion,
+.dashboard-trend,
+.dashboard-recent { margin-top: 16px; }
+.dashboard-welcome,
+.dashboard-suggestion {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px;
+  background: #fff;
+}
+.dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dashboard-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.dashboard-totals article {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  background: #fff;
+}
+.dashboard-totals strong { font-size: 26px; }
+.dashboard-totals span { color: #667169; font-size: 12px; }
+.risk-chart {
+  display: flex;
+  min-height: 180px;
+  gap: 18px;
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 12px 0;
+  background: #fff;
+}
+.risk-chart-month { flex: 1; display: grid; gap: 6px; text-align: center; }
+.risk-chart-bars { display: flex; height: 140px; gap: 5px; align-items: end; }
+.risk-chart-bar { flex: 1; min-height: 2px; }
+.risk-low-risk { background: #77a98a; }
+.risk-medium-risk { background: #d3a75c; }
+.risk-high-risk { background: #d46f5a; }
+.risk-table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #fff; }
+.risk-table th, .risk-table td { border: 1px solid var(--line); padding: 8px; text-align: center; }
+.dashboard-recent { display: grid; gap: 8px; padding: 0; list-style: none; }
+.dashboard-recent li { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: #fff; }
+.dashboard-recent a { color: var(--forest); font-weight: 700; }
+.dashboard-recent span { color: #667169; font-size: 12px; }
+.profile-page { max-width: 860px; }
+.profile-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 20px;
+}
+.profile-details div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+}
+.profile-details dt { color: #667169; font-size: 12px; }
+.profile-details dd { margin: 4px 0 0; }
+.profile-form { display: grid; gap: 10px; }
+.profile-form label { display: grid; gap: 6px; }
+.profile-form input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  background: #fff;
+}
+.password-strength {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.password-requirement {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 8px;
+  color: #667169;
+  font-size: 11px;
+}
+.password-requirement.met {
+  border-color: #5da675;
+  color: var(--forest);
+  background: #edf7ef;
+}
 
 .category-filter button {
   border: 1px solid var(--line);

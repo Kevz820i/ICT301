@@ -1,10 +1,10 @@
-# Spec Delta
+# url-domain-sender-detection Specification
 
 ## Purpose
 
 Lets signed-in users inspect suspicious URLs, domains, and sender details without visiting destinations or retaining the submitted values. Results use consistent warning-sign names and remain plain text.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Submit an authenticated URL, domain, or sender check
 The system SHALL accept a signed-in user's selected check type (URL, domain, or sender) and its corresponding value fields, with no more than 2,000 submitted characters in total.
@@ -88,7 +88,7 @@ The system SHALL show the rule result when PRD-007 analysis is unavailable and S
 - **THEN** the system returns the medium rule result and does not present it as low risk
 
 ### Requirement: Retain only non-sensitive scan metadata
-The system SHALL save the scan owner, time, input type, risk level, catalogue warning-sign names, and result source, and SHALL NOT store submitted URLs, domains, sender addresses, display names, or reply-to addresses.
+The system SHALL save bounded PRD-009 metadata and address preview only, with query/fragment text removed and path text limited to 80 characters. The system SHALL NOT store full URLs or sender details. See [docs/constitution-notes.md](/Users/gurkanwalsingh/Desktop/AI_PHISHING/ICT301/docs/constitution-notes.md).
 
 #### Scenario: A scan result is saved
 - **WHEN** a signed-in user completes a scan
@@ -105,9 +105,9 @@ The system SHALL display the inspected value and highlighted suspicious portions
 - **WHEN** the result page presents the submitted value or a suspicious portion
 - **THEN** it is rendered as non-clickable text and is never opened by the application
 
-### Requirement: Provide guidance without adding a learning-centre dependency
-The system SHALL provide plain-language next-step advice and SHALL show related lesson links only when PRD-006 supplies available learning-centre content.
+### Requirement: Provide guidance with PRD-010 learning-centre links
+The system SHALL provide plain-language next-step advice and SHALL show Learn more links to unread or read published PRD-010 lessons using the shared warning-sign → lesson-tag mapping.
 
 #### Scenario: No learning-centre content is available
-- **WHEN** a warning sign is returned and PRD-006 content is not available
+- **WHEN** a warning sign is returned and no matching published PRD-010 lesson is available
 - **THEN** the result still includes next-step advice and does not create a broken lesson link

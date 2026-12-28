@@ -76,7 +76,7 @@ The system SHALL assign fixed weights to matched warning signs, cap the total sc
 - **THEN** the result uses that band's corresponding Low, Medium, or High risk label
 
 ### Requirement: Explain and save each result without submitted content
-The system SHALL return the score, risk label, and plain-language reasons, and SHALL save only non-sensitive result metadata: owner, timestamp, input type, score, risk label, warning-sign names, and result source. The system SHALL NOT persist submitted email text, sender or reply-to addresses, subject, or links.
+The system SHALL return a score, risk label, and plain-language reasons. It SHALL save bounded PRD-009 metadata and SHALL NOT persist the email body or full links. See [docs/constitution-notes.md](/Users/gurkanwalsingh/Desktop/AI_PHISHING/ICT301/docs/constitution-notes.md).
 
 #### Scenario: Warning signs are found
 - **WHEN** a check matches one or more rules
@@ -88,18 +88,18 @@ The system SHALL return the score, risk label, and plain-language reasons, and S
 
 #### Scenario: Result metadata is persisted privately
 - **WHEN** a signed-in user completes a check
-- **THEN** the system saves only non-sensitive result metadata under that user and discards the submitted content
+- **THEN** the system saves only bounded PRD-009 preview/detail metadata under that user and discards the submitted content
 
 #### Scenario: Submitted content is never retained or logged
 - **WHEN** the system processes, stores, or returns an email check
-- **THEN** submitted email text, sender or reply-to addresses, subject, and links do not appear in stored records or application, access, and error logs
+- **THEN** email body text and full links do not appear in stored records or application, access, and error logs
 
 ### Requirement: Return owner-scoped result history
-The system SHALL list only the signed-in user's saved non-sensitive result metadata and SHALL NOT return submitted email content, addresses, subject, or links.
+The system SHALL list only the signed-in user's saved bounded result metadata. `/history` is the main PRD-009 history API; `GET /detection/email-checks` remains a working compatibility endpoint and neither SHALL return email body text or full links.
 
 #### Scenario: History returns metadata only
 - **WHEN** a signed-in user requests their check history
-- **THEN** each result includes non-sensitive scan details and no submitted email content or preview
+- **THEN** each result includes bounded previews and no submitted email body or full link
 
 #### Scenario: History excludes other users' results
 - **WHEN** a user requests their check history

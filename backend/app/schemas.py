@@ -343,6 +343,14 @@ class DetectionFindingResponse(BaseModel):
     explanation: str
 
 
+class DetectionLessonLinkResponse(BaseModel):
+    id: int
+    title: str
+    slug: str
+    link: str
+    read: bool
+
+
 class EmailCheckResponse(BaseModel):
     id: int
     created_at: datetime
@@ -350,6 +358,7 @@ class EmailCheckResponse(BaseModel):
     risk_level: str
     findings: list[DetectionFindingResponse]
     result_source: Literal["rules"]
+    lesson_links: list[DetectionLessonLinkResponse] = Field(default_factory=list)
 
 
 class EmailDetectionHistoryItem(BaseModel):

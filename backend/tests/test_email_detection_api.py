@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.models import EmailDetectionResult, User
+from scripts.seed_lessons import seed_learning_centre
 
 
 def register_and_login(client, email="person@example.com"):
@@ -119,3 +120,31 @@ def test_email_history_is_owner_scoped_and_contains_no_submitted_text(client):
     assert item["id"] != first_result_id
     assert "email_text" not in item
     assert "email_preview" not in item
+
+
+def test_email_result_returns_matching_published_lesson_link_and_none_when_no_match(client):
+    with client.app.state.testing_session() as db:
+        seed_learning_centre(db)
+
+    csrf_token = register_and_login(client)
+    matching = submit_email(
+        client,
+        csrf_token,
+        "URGENT: enter your password immediately or your account will be suspended.",
+    )
+    assert matching.status_code == 200
+    links = matching.json()["lesson_links"]
+    assert any(link["link"].startswith("/learning-centre/lessons/") for link in links)
+    assert any(
+        "password" in (link["slug"] or "").casefold()
+        or "password" in (link["title"] or "").casefold()
+        for link in links
+    )
+
+    no_match = submit_email(
+        client,
+        csrf_token,
+        "A routine project update for the team with no suspicious request.",
+    )
+    assert no_match.status_code == 200
+    assert no_match.json()["lesson_links"] == []

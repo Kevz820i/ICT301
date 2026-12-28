@@ -12,10 +12,10 @@
 
 ## 3. Frontend
 
-- [ ] 3.1 Add a React My Profile page with read-only role/status/security details and editable name/email sections; verify success and field errors render clearly.
-- [ ] 3.2 Add a separate Change Password form with strength feedback and clear success/error messages; verify mismatched, weak, and valid submissions.
-- [ ] 3.3 Add unsaved-change warning and security-section links to existing TOTP actions; verify leave-navigation behavior and working links.
+- [x] 3.1 Add a React My Profile page with read-only role/status/security details and editable name/email sections; verify success and field errors render clearly.
+- [x] 3.2 Add a separate Change Password form with strength feedback and clear success/error messages; verify mismatched, weak, and valid submissions.
+- [x] 3.3 Add unsaved-change warning and security-section links to existing TOTP actions; verify leave-navigation behavior and working links.
 
 ## 4. Verification
 
-- [ ] 4.1 Add backend ownership/password/session tests and frontend profile-flow tests; verify pytest and Vitest pass for profile and password scenarios.
+- [x] 4.1 Add backend ownership/password/session tests and frontend profile-flow tests; verify pytest and Vitest pass for profile and password scenarios.

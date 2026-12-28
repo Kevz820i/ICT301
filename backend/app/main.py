@@ -31,6 +31,8 @@ from app.detection_history import (
     rule_result_metadata,
 )
 from app.history.api import router as history_router
+from app.dashboard.api import router as dashboard_router
+from app.dashboard.suggestions import lesson_links_for_result
 from app.models import AuthSession, BackupCode, EmailDetectionResult, LoginAttempt, LoginThrottle, PendingAuthChallenge, User
 from app.rate_limit import allow_auth_request
 from app.schemas import (
@@ -77,6 +79,7 @@ def create_app() -> FastAPI:
     application.include_router(quizzes_router)
     application.include_router(quizzes_admin_router)
     application.include_router(history_router)
+    application.include_router(dashboard_router)
 
     @application.exception_handler(RequestValidationError)
     def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -159,6 +162,11 @@ def create_app() -> FastAPI:
                 for finding in analysis.findings
             ],
             "result_source": result.result_source,
+            "lesson_links": lesson_links_for_result(
+                db,
+                user.id,
+                [finding.warning_sign for finding in analysis.findings],
+            ),
         }
 
     @application.post(
@@ -213,6 +221,11 @@ def create_app() -> FastAPI:
                 for finding in analysis.findings
             ],
             "result_source": result.result_source,
+            "lesson_links": lesson_links_for_result(
+                db,
+                user.id,
+                [finding.warning_sign for finding in analysis.findings],
+            ),
         }
 
     @application.get("/detection/email-checks", response_model=EmailDetectionHistoryResponse)

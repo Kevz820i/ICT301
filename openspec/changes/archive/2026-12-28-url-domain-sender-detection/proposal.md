@@ -8,10 +8,10 @@ Users need to assess suspicious links, domains, and sender details without visit
 
 - Add an authenticated scan flow for a URL, bare domain, or sender details, with validation and a 2,000-character request limit.
 - Reuse the PRD-005 rule engine and extend its shared implementation once for sender-address, display-name/domain, and reply-to mismatches; do not add a second detector.
-- Reuse the existing detection-result model and store only input type, risk level, warning-sign names, result source, scan time, and owner.
+- Reuse the existing detection-result model and store bounded PRD-009 metadata, including address preview, findings/advice/sources, and ai_completed; no full submitted URL or sender details.
 - Process active content and submitted values as inert text. Never open URLs, fetch pages, follow redirects, perform DNS lookups, or render results as clickable links.
 - Show the rule result when AI analysis is unavailable; an unresolved medium result remains medium and is never presented as low risk.
-- Provide plain-language explanations and next-step advice. Add related lesson links only when PRD-006 provides learning-centre content; do not implement that PRD here.
+- Provide plain-language explanations and next-step advice. Add unread/read published PRD-010 lesson links using the shared warning-sign → lesson-tag mapping where a real lesson matches.
 
 ## Capabilities
 

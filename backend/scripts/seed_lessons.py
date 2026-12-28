@@ -23,7 +23,7 @@ LESSONS = [
         "title": "How to spot a fake web address",
         "category_slug": "fake-websites",
         "summary": "Check domains, spelling, and the secure connection before entering information.",
-        "tags": ["look-alike-domain", "fake-web-address"],
+        "tags": ["look-alike-domain", "brand-impersonation", "suspicious-domain", "disguised-link", "fake-web-address"],
         "body": """
         <h2>Look at the real domain</h2>
         <p>A website address can look convincing at first. Read the domain from right to left and focus on the name just before the final part. In <strong>bank.example.com</strong>, for example, the domain is example.com. An address that puts bank in an earlier subdomain does not prove that the page belongs to that bank.</p>
@@ -40,7 +40,7 @@ LESSONS = [
         "title": "How to spot a fake invoice",
         "category_slug": "email-scams",
         "summary": "Check payment changes, sender details, attachments, and unusual urgency.",
-        "tags": ["fake-invoice", "invoice-scam"],
+        "tags": ["fake-invoice", "payment-request", "invoice-scam", "sender-mismatch", "urgency-language", "threat-language"],
         "body": """
         <h2>Verify before you pay</h2>
         <p>A fake invoice often looks genuine. The scammer may copy a real logo or repeat details from a legitimate business. The strongest warning is a request that is out of the ordinary.</p>
@@ -57,7 +57,7 @@ LESSONS = [
         "title": "A plain-English guide to password managers",
         "category_slug": "passwords-and-two-step",
         "summary": "Use unique passwords and store them safely with a trusted password manager.",
-        "tags": ["password-manager", "password-security"],
+        "tags": ["password-manager", "password-security", "credential-request"],
         "body": """
         <h2>Why unique passwords matter</h2>
         <p>Reusing one password lets a thief who learns it try that same password elsewhere. A password manager creates and saves a different password for each account, so a breach at one service does not expose every login.</p>
@@ -75,7 +75,7 @@ LESSONS = [
         "title": "How two-step verification protects you",
         "category_slug": "passwords-and-two-step",
         "summary": "Turn on a second login check and keep recovery codes safe.",
-        "tags": ["two-step", "authenticator"],
+        "tags": ["two-step", "authenticator", "credential-request"],
         "body": """
         <h2>A second check reduces takeover risk</h2>
         <p>Two-step verification asks for more than a password. Even if a thief learns the password, they must also complete the second check. This is especially important for email, banking, social media, and work accounts.</p>
@@ -92,7 +92,7 @@ LESSONS = [
         "title": "How to recognise QR code scams",
         "category_slug": "text-and-phone-scams",
         "summary": "Inspect QR code destinations and avoid payment or login requests made under pressure.",
-        "tags": ["qr-code-scam", "look-alike-domain"],
+        "tags": ["qr-code-scam", "look-alike-domain", "disguised-link"],
         "body": """
         <h2>QR codes hide destinations</h2>
         <p>A QR code is a shortcut to a website or app. It does not show you where it goes until you scan it. A sticker or printed code can also cover an original code, especially on a public notice or payment terminal.</p>
