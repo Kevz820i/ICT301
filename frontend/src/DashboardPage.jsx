@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:8000`;
 
-export default function DashboardPage({ user, onOpenProfile, onOpenSecurity, onOpenEmailCheck, onOpenURLDomainSenderCheck, onOpenKnowledgeLibrary, onOpenLearningCentre, onOpenLearningEditor, onOpenQuizzes, onOpenQuizEditor, onOpenHistory, onOpenLesson, onOpenQuiz, onSignOut, error }) {
+export default function DashboardPage({ user, onOpenProfile, onOpenSecurity, onOpenEmailCheck, onOpenURLDomainSenderCheck, onOpenKnowledgeLibrary, onOpenLearningCentre, onOpenLearningEditor, onOpenQuizzes, onOpenQuizEditor, onOpenHistory, onOpenFeedback, onOpenLesson, onOpenQuiz, onSignOut, error }) {
   const [dashboard, setDashboard] = useState(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
@@ -175,6 +175,13 @@ export default function DashboardPage({ user, onOpenProfile, onOpenSecurity, onO
           <span>
             <strong>My history</strong>
             <small>Review your private phishing check history</small>
+          </span>
+          <span className="row-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button className="workspace-row" type="button" onClick={onOpenFeedback}>
+          <span>
+            <strong>My feedback</strong>
+            <small>Review your detection reports and outcomes</small>
           </span>
           <span className="row-arrow" aria-hidden="true">↗</span>
         </button>

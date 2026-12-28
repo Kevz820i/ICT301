@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:8000`;
 
+function csrfToken() {
+  const cookie = document.cookie.split("; ").find((item) => item.startsWith("ict301_csrf="));
+  return cookie ? decodeURIComponent(cookie.slice("ict301_csrf=".length)) : "";
+}
+
 export default function HistoryPage({ user, historyId, onBack, onOpenDetail, onOpenEmailCheck, onOpenURLCheck, onSignOut }) {
   const [items, setItems] = useState([]);
   const [detail, setDetail] = useState(null);
@@ -9,6 +14,10 @@ export default function HistoryPage({ user, historyId, onBack, onOpenDetail, onO
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reportReason, setReportReason] = useState("");
+  const [reportComment, setReportComment] = useState("");
+  const [reportError, setReportError] = useState("");
+  const [reportStatus, setReportStatus] = useState("");
 
   function currentParams() {
     return new URLSearchParams(window.location.search);
@@ -83,6 +92,82 @@ export default function HistoryPage({ user, historyId, onBack, onOpenDetail, onO
     window.history.replaceState({}, "", "/history");
   }
 
+  async function submitReport(event) {
+    event.preventDefault();
+    setReportError("");
+    setReportStatus("");
+    if (!reportReason) {
+      setReportError("Choose a reason.");
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE}/history/${historyId}/feedback`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken(),
+        },
+        body: JSON.stringify({
+          reason: reportReason,
+          comment: reportComment.trim() || null,
+        }),
+      });
+      const result = await response.json();
+      if (response.status === 409) {
+        setDetail((current) => ({
+          ...current,
+          open_feedback: true,
+          open_feedback_id: result.detail?.feedback_id,
+        }));
+        setReportStatus("You already reported this.");
+        return;
+      }
+      if (!response.ok) throw new Error(result.detail || "Unable to submit report.");
+      setDetail((current) => ({
+        ...current,
+        open_feedback: true,
+        open_feedback_id: result.id,
+      }));
+      setReportStatus("Feedback submitted.");
+      setReportReason("");
+      setReportComment("");
+    } catch (failure) {
+      setReportError(failure.message);
+    }
+  }
+
+  async function addReportComment(event) {
+    event.preventDefault();
+    setReportError("");
+    setReportStatus("");
+    if (!reportComment.trim()) {
+      setReportError("Enter a comment.");
+      return;
+    }
+    if (reportComment.length > 500) {
+      setReportError("Comments must be 500 characters or fewer.");
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE}/feedback/${detail.open_feedback_id}/comments`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken(),
+        },
+        body: JSON.stringify({ text: reportComment }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || "Unable to add comment.");
+      setReportStatus("Comment added.");
+      setReportComment("");
+    } catch (failure) {
+      setReportError(failure.message);
+    }
+  }
+
   function changePage(nextPage) {
     setPage(nextPage);
     updateUrl({ page: nextPage });
@@ -125,6 +210,63 @@ export default function HistoryPage({ user, historyId, onBack, onOpenDetail, onO
                 {detail.sources?.length > 0 && <p>Sources: {detail.sources.join(", ")}</p>}
                 {detail.address_preview && <p>Address: {detail.address_preview}</p>}
                 {detail.sender_preview && <p>Sender: {detail.sender_preview}</p>}
+                <section className="feedback-report" aria-labelledby="feedback-report-title">
+                  <h2 id="feedback-report-title">Report a problem</h2>
+                  {reportError && <p role="alert" className="form-error">{reportError}</p>}
+                  {reportStatus && <p role="status" className="form-status">{reportStatus}</p>}
+                  {detail.open_feedback ? (
+                    <>
+                      <p><strong>You already reported this</strong></p>
+                      <a href={`/feedback/${detail.open_feedback_id}`}>View report</a>
+                      <form onSubmit={addReportComment}>
+                        <label htmlFor="report-add-comment">Add a comment
+                          <textarea
+                            id="report-add-comment"
+                            maxLength={500}
+                            value={reportComment}
+                            onChange={(event) => setReportComment(event.target.value)}
+                          />
+                        </label>
+                        <small>{500 - reportComment.length} characters remaining</small>
+                        <button className="primary-button" type="submit">Add comment</button>
+                      </form>
+                    </>
+                  ) : (
+                    <form onSubmit={submitReport}>
+                      <fieldset>
+                        <legend>Reason</legend>
+                        {[
+                          ["SHOULD_BE_HIGHER", "Should be higher risk"],
+                          ["SHOULD_BE_LOWER", "Should be lower risk"],
+                          ["EXPLANATION_WRONG", "Explanation is wrong"],
+                          ["OTHER", "Other"],
+                        ].map(([value, label]) => (
+                          <label key={value}>
+                            <input
+                              type="radio"
+                              name="feedback-reason"
+                              value={value}
+                              checked={reportReason === value}
+                              onChange={(event) => setReportReason(event.target.value)}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </fieldset>
+                      <label htmlFor="feedback-comment">Optional comment
+                        <textarea
+                          id="feedback-comment"
+                          maxLength={500}
+                          value={reportComment}
+                          onChange={(event) => setReportComment(event.target.value)}
+                        />
+                      </label>
+                      <small>{500 - reportComment.length} characters remaining</small>
+                      <p>Do not paste raw personal email content or URLs into this comment.</p>
+                      <button className="primary-button" type="submit">Submit report</button>
+                    </form>
+                  )}
+                </section>
               </article>
             )}
           </>

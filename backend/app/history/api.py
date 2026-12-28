@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.database import get_db
 from app.models import EmailDetectionResult, User
+from app.models import DetectionFeedback
 
 
 router = APIRouter(prefix="/history", tags=["history"])
@@ -142,6 +143,13 @@ def get_history_detail(
         else "(no preview)"
     )
     findings = record.findings if isinstance(record.findings, list) and record.findings else None
+    open_feedback = db.scalar(
+        select(DetectionFeedback).where(
+            DetectionFeedback.result_id == record.id,
+            DetectionFeedback.user_id == user.id,
+            DetectionFeedback.status.in_(["SUBMITTED", "IN_REVIEW"]),
+        )
+    )
     return {
         "id": record.id,
         "created_at": record.created_at,
@@ -159,4 +167,6 @@ def get_history_detail(
         "advice": record.advice,
         "sources": record.sources or [],
         "ai_completed": bool(record.ai_completed),
+        "open_feedback": open_feedback is not None,
+        "open_feedback_id": open_feedback.id if open_feedback is not None else None,
     }

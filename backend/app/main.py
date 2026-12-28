@@ -32,6 +32,7 @@ from app.detection_history import (
 )
 from app.history.api import router as history_router
 from app.dashboard.api import router as dashboard_router
+from app.feedback.api import router as feedback_router
 from app.dashboard.suggestions import lesson_links_for_result
 from app.models import AuthSession, BackupCode, EmailDetectionResult, LoginAttempt, LoginThrottle, PendingAuthChallenge, User
 from app.rate_limit import allow_auth_request
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
     application.include_router(quizzes_admin_router)
     application.include_router(history_router)
     application.include_router(dashboard_router)
+    application.include_router(feedback_router)
 
     @application.exception_handler(RequestValidationError)
     def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:

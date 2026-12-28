@@ -12,6 +12,7 @@ import QuizPage from "./QuizPage.jsx";
 import AdminQuizPage from "./AdminQuizPage.jsx";
 import HistoryPage from "./HistoryPage.jsx";
 import ProfilePage from "./ProfilePage.jsx";
+import FeedbackPage from "./FeedbackPage.jsx";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${window.location.hostname}:8000`;
 const secureConnection = window.location.protocol === "https:";
@@ -33,6 +34,8 @@ function pageForPath(pathname) {
   if (pathname === "/admin/quizzes/editor" || pathname.startsWith("/admin/quizzes/editor/")) return "quiz-admin";
   if (pathname === "/history") return "history";
   if (pathname.startsWith("/history/")) return "history-detail";
+  if (pathname === "/feedback") return "feedback";
+  if (pathname.startsWith("/feedback/")) return "feedback-detail";
   if (pathname === "/reset-password") return "reset";
   return "signin";
 }
@@ -67,6 +70,11 @@ function historyIdFromPath(pathname) {
   return match ? Number(match[1]) : null;
 }
 
+function feedbackIdFromPath(pathname) {
+  const match = pathname.match(/^\/feedback\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
 function requestedPath() {
   const requested = new URLSearchParams(window.location.search).get("next");
   return requested?.startsWith("/") && !requested.startsWith("//") ? requested : "/";
@@ -89,7 +97,7 @@ export default function App({ onAuthenticated }) {
   const [registered, setRegistered] = useState(new URLSearchParams(window.location.search).get("registered") === "1");
   const [resetComplete, setResetComplete] = useState(new URLSearchParams(window.location.search).get("reset") === "1");
   const [currentUser, setCurrentUser] = useState(null);
-  const protectedPages = ["dashboard", "profile", "security", "email-check", "url-domain-sender-check", "knowledge-library", "learning-centre", "learning-centre-reader", "learning-centre-admin", "quizzes", "quiz-runner", "quiz-results", "quiz-admin", "history", "history-detail", "register"];
+  const protectedPages = ["dashboard", "profile", "security", "email-check", "url-domain-sender-check", "knowledge-library", "learning-centre", "learning-centre-reader", "learning-centre-admin", "quizzes", "quiz-runner", "quiz-results", "quiz-admin", "history", "history-detail", "feedback", "feedback-detail", "register"];
   const [authLoading, setAuthLoading] = useState(() => protectedPages.includes(pageForPath(window.location.pathname)));
   const [sessionNotice, setSessionNotice] = useState("");
   const [workspaceError, setWorkspaceError] = useState("");
@@ -331,6 +339,7 @@ export default function App({ onAuthenticated }) {
           onOpenQuizzes={() => navigate("/quizzes")}
           onOpenQuizEditor={() => navigate("/admin/quizzes/editor")}
           onOpenHistory={() => navigate("/history")}
+          onOpenFeedback={() => navigate("/feedback")}
           onOpenLesson={(link) => navigate(link)}
           onOpenQuiz={(link) => navigate(link)}
           onSignOut={signOut}
@@ -432,6 +441,17 @@ export default function App({ onAuthenticated }) {
           onOpenDetail={(id) => navigate(id ? `/history/${id}` : "/history")}
           onOpenEmailCheck={() => navigate("/email-check")}
           onOpenURLCheck={() => navigate("/url-domain-sender-check")}
+          onSignOut={signOut}
+        />
+      );
+    }
+    if (page === "feedback" || page === "feedback-detail") {
+      return (
+        <FeedbackPage
+          user={currentUser}
+          feedbackId={feedbackIdFromPath(window.location.pathname)}
+          onBack={() => navigate("/dashboard")}
+          onOpenFeedback={(id) => navigate(id ? `/feedback/${id}` : "/feedback")}
           onSignOut={signOut}
         />
       );

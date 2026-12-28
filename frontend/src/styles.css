@@ -107,6 +107,45 @@
 .dashboard-recent li { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: #fff; }
 .dashboard-recent a { color: var(--forest); font-weight: 700; }
 .dashboard-recent span { color: #667169; font-size: 12px; }
+.feedback-report,
+.feedback-page,
+.feedback-list {
+  margin-top: 16px;
+}
+.feedback-report {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+  background: #fff;
+}
+.feedback-report fieldset { border: 0; padding: 0; }
+.feedback-report label { display: block; margin: 8px 0; }
+.feedback-report textarea {
+  width: 100%;
+  min-height: 90px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 6px;
+}
+.feedback-list { display: grid; gap: 8px; padding: 0; list-style: none; }
+.feedback-list button {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+  text-align: left;
+}
+.feedback-status {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  background: #e8ede9;
+}
 .profile-page { max-width: 860px; }
 .profile-details {
   display: grid;

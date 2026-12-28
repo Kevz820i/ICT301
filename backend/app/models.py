@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import CheckConstraint, JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -179,6 +179,82 @@ class EmailDetectionResult(Base):
             "input_type",
             "created_at",
         ),
+    )
+
+
+class DetectionFeedback(Base):
+    __tablename__ = "detection_feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    result_id: Mapped[int] = mapped_column(
+        ForeignKey("email_detection_results.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    reason: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="SUBMITTED",
+        server_default="SUBMITTED",
+        index=True,
+    )
+    outcome: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    admin_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "reason IN ('SHOULD_BE_HIGHER', 'SHOULD_BE_LOWER', 'EXPLANATION_WRONG', 'OTHER')",
+            name="ck_detection_feedback_reason",
+        ),
+        CheckConstraint(
+            "status IN ('SUBMITTED', 'IN_REVIEW', 'RESOLVED')",
+            name="ck_detection_feedback_status",
+        ),
+        CheckConstraint(
+            "outcome IS NULL OR outcome IN ('CORRECTED', 'NO_CHANGE')",
+            name="ck_detection_feedback_outcome",
+        ),
+        Index("ix_detection_feedback_user_created", "user_id", "created_at"),
+        Index("ix_detection_feedback_result_status", "result_id", "status"),
+        Index(
+            "uq_detection_feedback_one_open_per_result",
+            "result_id",
+            unique=True,
+            postgresql_where=text("status IN ('SUBMITTED', 'IN_REVIEW')"),
+            sqlite_where=text("status IN ('SUBMITTED', 'IN_REVIEW')"),
+        ),
+    )
+
+
+class DetectionFeedbackComment(Base):
+    __tablename__ = "detection_feedback_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(
+        ForeignKey("detection_feedback.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    author_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    text: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("length(text) <= 500", name="ck_detection_feedback_comments_text_length"),
+        Index("ix_detection_feedback_comments_feedback_created", "feedback_id", "created_at"),
     )
 
 
